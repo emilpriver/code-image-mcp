@@ -33,7 +33,15 @@ export const THEME_IDS = [
 	"vcc",
 ] as const;
 
-export const DESIGN_IDS = ["editor", "terminal", "rust"] as const;
+export const DESIGN_IDS = [
+	"ghostty",
+	"kitty",
+	"wezterm",
+	"alacritty",
+	"editor",
+	"terminal",
+	"rust",
+] as const;
 
 export const LANGUAGE_IDS = [
 	"typescript",
@@ -1048,7 +1056,7 @@ export const settings = {
 	defaults: {
 		theme: "pll" as const,
 		language: "typescript" as const,
-		design: "editor" as const,
+		design: "ghostty" as const,
 		darkMode: true,
 		background: true,
 		padding: 64 as const,

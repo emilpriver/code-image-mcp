@@ -50,7 +50,10 @@ it("serves a homepage that explains the endpoint", async () => {
 	expect(html).toContain("list_themes");
 	expect(html).toContain("generate_image");
 	expect(html).toContain("/examples/editor.png");
-	expect(html).toContain("/examples/terminal.png");
+	expect(html).toContain("/examples/ghostty.png");
+	expect(html).toContain("/examples/kitty.png");
+	expect(html).toContain("/examples/wezterm.png");
+	expect(html).toContain("/examples/alacritty.png");
 	expect(html).toContain("/examples/rust.png");
 	for (const id of THEME_IDS) expect(html).toContain(`/examples/${id}.png`);
 	const image = await SELF.fetch("https://example.com/examples/editor.png");

@@ -58,7 +58,7 @@ export const createServer = () => {
 		{
 			title: "Generate code image",
 			description:
-				"Render source code as a PNG. Choose a theme and a design: editor, terminal, or rust. Use list_themes and list_settings for the allowed values. The image comes back as an image content block.",
+				"Render source code as a PNG. Choose a theme and a design: ghostty, kitty, wezterm, alacritty, editor, terminal, or rust. Ghostty is the default. Use list_themes and list_settings for the allowed values. The image comes back as an image content block.",
 			inputSchema: asMcpSchema(GenerateImageInput),
 		},
 		async (input) =>

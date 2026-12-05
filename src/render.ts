@@ -114,7 +114,17 @@ const draw = (request: ImageRequest, lines: readonly DrawnLine[]) => {
 		: 0;
 	const contentWidth = Math.max(longest * CHAR_WIDTH, 180);
 	const headerHeight =
-		request.design === "terminal" ? 36 : request.design === "rust" ? 40 : HEADER_HEIGHT;
+		request.design === "terminal" || request.design === "alacritty"
+			? 36
+			: request.design === "kitty"
+				? 32
+				: request.design === "wezterm"
+					? 46
+					: request.design === "ghostty"
+						? 42
+						: request.design === "rust"
+							? 40
+							: HEADER_HEIGHT;
 	const windowWidth = INNER_PAD * 2 + gutter + contentWidth;
 	const windowHeight = headerHeight + INNER_PAD + Math.max(lines.length, 1) * LINE_HEIGHT + 8;
 	const width = Math.ceil(windowWidth + request.padding * 2);
@@ -133,11 +143,15 @@ const draw = (request: ImageRequest, lines: readonly DrawnLine[]) => {
 	const label =
 		request.title.length > 0
 			? request.title
-			: request.design === "terminal"
+			: request.design === "terminal" || request.design === "kitty" || request.design === "wezterm"
 				? "zsh"
-				: request.design === "rust"
-					? "main.rs"
-					: "Untitled";
+				: request.design === "ghostty"
+					? "ghostty"
+					: request.design === "alacritty"
+						? "Alacritty"
+						: request.design === "rust"
+							? "main.rs"
+							: "Untitled";
 	const textNodes = lines.map((line, index) => {
 		const y = originY + headerHeight + INNER_PAD + index * LINE_HEIGHT;
 		const x = originX + INNER_PAD + gutter;
@@ -155,16 +169,62 @@ const draw = (request: ImageRequest, lines: readonly DrawnLine[]) => {
 			.join("");
 		return `${background}${numbers}<text x="${x}" y="${y}" fill="${palette.foreground}" font-size="${FONT_SIZE}" xml:space="preserve">${spans}</text>`;
 	});
-	const radius = request.design === "terminal" ? 8 : request.design === "rust" ? 4 : 12;
+	const radius =
+		request.design === "terminal" || request.design === "wezterm"
+			? 8
+			: request.design === "kitty" || request.design === "rust"
+				? 4
+				: request.design === "alacritty"
+					? 10
+					: 12;
 	const gradient = request.background
 		? `<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${request.theme.background.from}"/><stop offset="1" stop-color="${request.theme.background.to}"/></linearGradient>`
 		: "";
 	const backdrop = request.background ? `<rect width="100%" height="100%" fill="url(#bg)"/>` : "";
+	const lights = (cx: number, cy: number) =>
+		`<circle cx="${cx}" cy="${cy}" r="5.5" fill="#FF5F57"/><circle cx="${cx + 18}" cy="${cy}" r="5.5" fill="#FEBC2E"/><circle cx="${cx + 36}" cy="${cy}" r="5.5" fill="#28C840"/>`;
 	const chrome = (() => {
 		if (request.design === "terminal") {
 			const bar = request.darkMode ? "#101010" : "#E4E4E7";
 			const body = request.darkMode ? "#0c0c0c" : "#F4F4F5";
 			return `<rect x="${originX}" y="${originY}" width="${windowWidth}" height="${windowHeight}" fill="${body}"/><rect x="${originX}" y="${originY}" width="${windowWidth}" height="${headerHeight}" fill="${bar}"/><text x="${originX + 16}" y="${originY + 23}" fill="${palette.keyword}" font-size="14">$</text><text x="${originX + 32}" y="${originY + 23}" fill="${titleColor}" font-size="13">${escapeXml(label)}</text>`;
+		}
+		if (request.design === "ghostty") {
+			const body = request.darkMode ? "#1C1C1C" : "#F4F4F5";
+			const title = request.darkMode ? "#D0D0D0" : "#3A3A3C";
+			return `<rect x="${originX}" y="${originY}" width="${windowWidth}" height="${windowHeight}" fill="${body}"/>${lights(originX + 20, originY + 21)}<text x="${originX + windowWidth / 2}" y="${originY + 25}" text-anchor="middle" fill="${title}" font-size="13">${escapeXml(label)}</text>`;
+		}
+		if (request.design === "kitty") {
+			const body = request.darkMode ? "#1E1E1E" : "#FAFAFA";
+			const bar = request.darkMode ? "#141414" : "#ECECEF";
+			const active = request.darkMode ? "#F2F2F2" : "#1C1C1E";
+			const faded = request.darkMode ? "#6E6E6E" : "#A1A1A6";
+			const rule = request.darkMode ? "#2C2C2C" : "#D4D4D8";
+			const fadedX = originX + 28 + label.length * 7.6;
+			const fadedTab =
+				fadedX + 36 < originX + windowWidth
+					? `<text x="${fadedX}" y="${originY + 21}" fill="${faded}" font-size="13">log</text>`
+					: "";
+			return `<rect x="${originX}" y="${originY}" width="${windowWidth}" height="${windowHeight}" fill="${body}"/><rect x="${originX}" y="${originY}" width="${windowWidth}" height="${headerHeight}" fill="${bar}"/><rect x="${originX}" y="${originY + headerHeight - 1}" width="${windowWidth}" height="1" fill="${rule}"/><text x="${originX + 16}" y="${originY + 21}" fill="${active}" font-size="13">${escapeXml(label)}</text>${fadedTab}`;
+		}
+		if (request.design === "wezterm") {
+			const bar = request.darkMode ? "#333333" : "#E6E6E6";
+			const body = request.darkMode ? "#000000" : "#FFFFFF";
+			const tabFg = request.darkMode ? "#C0C0C0" : "#1A1A1A";
+			const plusFg = request.darkMode ? "#808080" : "#666666";
+			const tabW = Math.min(Math.max(label.length * 7.4 + 32, 96), windowWidth - 72);
+			const tabX = originX + 12;
+			const tabY = originY + 8;
+			const tabH = headerHeight - 8;
+			const tab = `M ${tabX + 8} ${tabY} H ${tabX + tabW - 8} Q ${tabX + tabW} ${tabY} ${tabX + tabW} ${tabY + 8} V ${tabY + tabH} H ${tabX} V ${tabY + 8} Q ${tabX} ${tabY} ${tabX + 8} ${tabY} Z`;
+			return `<rect x="${originX}" y="${originY}" width="${windowWidth}" height="${windowHeight}" fill="${body}"/><rect x="${originX}" y="${originY}" width="${windowWidth}" height="${headerHeight}" fill="${bar}"/><path d="${tab}" fill="${body}"/><text x="${tabX + tabW / 2}" y="${tabY + 24}" text-anchor="middle" fill="${tabFg}" font-size="13">${escapeXml(label)}</text><text x="${originX + windowWidth - 22}" y="${originY + 24}" text-anchor="middle" fill="${plusFg}" font-size="18">+</text>`;
+		}
+		if (request.design === "alacritty") {
+			const bar = request.darkMode ? "#323232" : "#ECECEC";
+			const body = request.darkMode ? "#181818" : "#FFFFFF";
+			const line = request.darkMode ? "#111111" : "#D0D0D0";
+			const title = request.darkMode ? "#D8D8D8" : "#1C1C1C";
+			return `<rect x="${originX}" y="${originY}" width="${windowWidth}" height="${windowHeight}" fill="${body}"/><rect x="${originX}" y="${originY}" width="${windowWidth}" height="${headerHeight}" fill="${bar}"/><rect x="${originX}" y="${originY + headerHeight - 1}" width="${windowWidth}" height="1" fill="${line}"/>${lights(originX + 18, originY + 18)}<text x="${originX + windowWidth / 2}" y="${originY + 23}" text-anchor="middle" fill="${title}" font-size="13">${escapeXml(label)}</text>`;
 		}
 		if (request.design === "rust") {
 			const body = request.darkMode ? "#1c1917" : "#FAF7F5";

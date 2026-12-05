@@ -9,12 +9,11 @@ const shots = [
 		theme: "pll",
 		design: "editor",
 		language: "typescript",
-		title: "connect.ts",
+		title: "parse.ts",
 		padding: 64,
-		code: `const endpoint = "https://code-image.priver.dev/mcp"
-
-export function connect(agent: Agent) {
-  return agent.use("code-image", endpoint)
+		code: `export function parse(line: string) {
+  const [key, value] = line.split("=")
+  return { key, value: value?.trim() }
 }
 `,
 	},
@@ -25,8 +24,52 @@ export function connect(agent: Agent) {
 		language: "shell",
 		title: "zsh",
 		padding: 64,
-		code: `curl https://code-image.priver.dev/mcp \\
-  -H "accept: application/json, text/event-stream"
+		code: `git status --short
+pnpm test
+`,
+	},
+	{
+		file: "ghostty.png",
+		theme: "tty",
+		design: "ghostty",
+		language: "shell",
+		title: "ghostty",
+		padding: 64,
+		code: `git status --short
+pnpm test
+`,
+	},
+	{
+		file: "kitty.png",
+		theme: "spi",
+		design: "kitty",
+		language: "shell",
+		title: "zsh",
+		padding: 64,
+		code: `git status --short
+pnpm test
+`,
+	},
+	{
+		file: "wezterm.png",
+		theme: "irq",
+		design: "wezterm",
+		language: "shell",
+		title: "zsh",
+		padding: 64,
+		code: `git status --short
+pnpm test
+`,
+	},
+	{
+		file: "alacritty.png",
+		theme: "adc",
+		design: "alacritty",
+		language: "shell",
+		title: "Alacritty",
+		padding: 64,
+		code: `git status --short
+pnpm test
 `,
 	},
 	{
@@ -36,13 +79,8 @@ export function connect(agent: Agent) {
 		language: "rust",
 		title: "main.rs",
 		padding: 64,
-		code: `pub struct Image {
-    theme: &'static str,
-    design: Design,
-}
-
-fn main() {
-    let card = Image { theme: "vcc", design: Design::Rust };
+		code: `fn parse_line(line: &str) -> Option<(&str, &str)> {
+    line.split_once('=')
 }
 `,
 	},
