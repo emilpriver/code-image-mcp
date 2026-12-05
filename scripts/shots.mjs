@@ -1,12 +1,12 @@
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { Effect } from "effect";
-import { decodeImageRequest } from "../src/catalog.ts";
+import { decodeImageRequest, THEME_IDS } from "../src/catalog.ts";
 import { renderImage } from "../src/render.ts";
 
 const shots = [
 	{
 		file: "editor.png",
-		theme: "lilac",
+		theme: "pll",
 		design: "editor",
 		language: "typescript",
 		title: "connect.ts",
@@ -20,7 +20,7 @@ export function connect(agent: Agent) {
 	},
 	{
 		file: "terminal.png",
-		theme: "hacker",
+		theme: "tty",
 		design: "terminal",
 		language: "shell",
 		title: "zsh",
@@ -31,7 +31,7 @@ export function connect(agent: Agent) {
 	},
 	{
 		file: "rust.png",
-		theme: "voltage",
+		theme: "vcc",
 		design: "rust",
 		language: "rust",
 		title: "main.rs",
@@ -42,70 +42,24 @@ export function connect(agent: Agent) {
 }
 
 fn main() {
-    let card = Image { theme: "voltage", design: Design::Rust };
+    let card = Image { theme: "vcc", design: Design::Rust };
 }
 `,
 	},
-	{
-		file: "iris.png",
-		theme: "iris",
+	...THEME_IDS.map((theme) => ({
+		file: `${theme}.png`,
+		theme,
 		design: "editor",
 		language: "typescript",
 		title: "theme.ts",
 		padding: 32,
-		code: `export const theme = "iris"
+		code: `const answer = 42
+
+export function greet(name: string) {
+  return \`hello \${name}\`
+}
 `,
-	},
-	{
-		file: "lagoon.png",
-		theme: "lagoon",
-		design: "editor",
-		language: "typescript",
-		title: "theme.ts",
-		padding: 32,
-		code: `export const theme = "lagoon"
-`,
-	},
-	{
-		file: "marigold.png",
-		theme: "marigold",
-		design: "editor",
-		language: "typescript",
-		title: "theme.ts",
-		padding: 32,
-		code: `export const theme = "marigold"
-`,
-	},
-	{
-		file: "glacier.png",
-		theme: "glacier",
-		design: "editor",
-		language: "typescript",
-		title: "theme.ts",
-		padding: 32,
-		code: `export const theme = "glacier"
-`,
-	},
-	{
-		file: "garnet.png",
-		theme: "garnet",
-		design: "editor",
-		language: "typescript",
-		title: "theme.ts",
-		padding: 32,
-		code: `export const theme = "garnet"
-`,
-	},
-	{
-		file: "moss.png",
-		theme: "moss",
-		design: "editor",
-		language: "typescript",
-		title: "theme.ts",
-		padding: 32,
-		code: `export const theme = "moss"
-`,
-	},
+	})),
 ];
 
 await mkdir(new URL("../public/examples/", import.meta.url), { recursive: true });

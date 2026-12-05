@@ -1,4 +1,4 @@
-import { DESIGN_IDS, LANGUAGE_IDS, THEME_IDS, settings } from "./catalog.ts";
+import { DESIGN_IDS, LANGUAGE_IDS, THEMES, settings } from "./catalog.ts";
 
 const endpoint = "https://code-image.priver.dev/mcp";
 
@@ -21,13 +21,16 @@ const claudeConfig = `{
 
 const callExample = `{
   "code": "export const answer = 42\\n",
-  "theme": "hacker",
+  "theme": "tty",
   "design": "terminal",
   "language": "typescript"
 }`;
 
-const themes = THEME_IDS.join(", ");
 const languages = LANGUAGE_IDS.join(", ");
+const themeCards = THEMES.map(
+	(theme) =>
+		`<figure class="shot"><img src="/examples/${theme.id}.png" alt="${theme.name} theme" width="800" height="420"><figcaption><strong>${theme.name}</strong><span>${theme.id}</span></figcaption></figure>`,
+).join("");
 const designs = DESIGN_IDS.join(", ");
 
 export const homepage = () => `<!doctype html>
@@ -255,7 +258,8 @@ footer {
 footer a { color: var(--ink); }
 @media (max-width: 900px) {
   .links, .endpoint { display: none; }
-  .stage-frame, .grid, .themes, .spec { grid-template-columns: 1fr; }
+  .stage-frame, .grid, .spec { grid-template-columns: 1fr; }
+  .themes { grid-template-columns: repeat(2, 1fr); }
   .tool { grid-template-columns: 1fr; gap: 6px; }
   .hero { padding-top: 48px; }
   section { padding: 56px 0; }
@@ -289,16 +293,16 @@ footer a { color: var(--ink); }
 <div class="wrap stage">
   <div class="stage-frame">
     <figure class="shot">
-      <img src="/examples/editor.png" alt="TypeScript in an editor window on the lilac theme" width="960" height="540">
-      <figcaption><strong>Editor</strong><span>lilac</span></figcaption>
+      <img src="/examples/editor.png" alt="TypeScript in an editor window on the PLL theme" width="960" height="540">
+      <figcaption><strong>Editor</strong><span>pll</span></figcaption>
     </figure>
     <figure class="shot">
-      <img src="/examples/terminal.png" alt="A shell command in a terminal window on the hacker theme" width="720" height="420">
-      <figcaption><strong>Terminal</strong><span>hacker</span></figcaption>
+      <img src="/examples/terminal.png" alt="A shell command in a terminal window on the TTY theme" width="720" height="420">
+      <figcaption><strong>Terminal</strong><span>tty</span></figcaption>
     </figure>
     <figure class="shot">
-      <img src="/examples/rust.png" alt="Rust source in a rust window on the voltage theme" width="720" height="420">
-      <figcaption><strong>Rust</strong><span>voltage</span></figcaption>
+      <img src="/examples/rust.png" alt="Rust source in a rust window on the VCC theme" width="720" height="420">
+      <figcaption><strong>Rust</strong><span>vcc</span></figcaption>
     </figure>
   </div>
 </div>
@@ -335,23 +339,17 @@ footer a { color: var(--ink); }
     </div>
     <div class="prompt">
       <p class="kicker">Ask the agent</p>
-      <p>Use the code-image tools. List the themes, then render this function as a PNG with the terminal design and the hacker theme.</p>
+      <p>Use the code-image tools. List the themes, then render this function as a PNG with the terminal design and the tty theme.</p>
     </div>
   </div>
 </section>
 <section id="examples">
   <div class="wrap">
-    <h2>Same code, different themes.</h2>
-    <p class="section-copy">Thirty themes. Three frames: editor, terminal, and rust. Dark mode, a background gradient, and 64px of padding are the defaults.</p>
+    <h2>All ${THEMES.length} themes.</h2>
+    <p class="section-copy">The same TypeScript, in an editor frame. Dark mode and the background gradient are on.</p>
     <div class="themes">
-      <figure class="shot"><img src="/examples/iris.png" alt="One line of TypeScript on the iris theme"><figcaption><strong>iris</strong><span>editor</span></figcaption></figure>
-      <figure class="shot"><img src="/examples/lagoon.png" alt="One line of TypeScript on the lagoon theme"><figcaption><strong>lagoon</strong><span>editor</span></figcaption></figure>
-      <figure class="shot"><img src="/examples/marigold.png" alt="One line of TypeScript on the marigold theme"><figcaption><strong>marigold</strong><span>editor</span></figcaption></figure>
-      <figure class="shot"><img src="/examples/glacier.png" alt="One line of TypeScript on the glacier theme"><figcaption><strong>glacier</strong><span>editor</span></figcaption></figure>
-      <figure class="shot"><img src="/examples/garnet.png" alt="One line of TypeScript on the garnet theme"><figcaption><strong>garnet</strong><span>editor</span></figcaption></figure>
-      <figure class="shot"><img src="/examples/moss.png" alt="One line of TypeScript on the moss theme"><figcaption><strong>moss</strong><span>editor</span></figcaption></figure>
+      ${themeCards}
     </div>
-    <p class="names">${themes}</p>
     <div class="card call">
       <h3>What <code>generate_image</code> receives</h3>
       <p>The agent sends JSON. The tool returns an image block, <code>image/png</code>, plus a short caption.</p>

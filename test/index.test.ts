@@ -1,6 +1,8 @@
 import { SELF } from "cloudflare:test";
 import { expect, it } from "vite-plus/test";
 
+import { THEME_IDS } from "../src/catalog.ts";
+
 const endpoint = "https://example.com/mcp";
 
 const headers = {
@@ -50,6 +52,7 @@ it("serves a homepage that explains the endpoint", async () => {
 	expect(html).toContain("/examples/editor.png");
 	expect(html).toContain("/examples/terminal.png");
 	expect(html).toContain("/examples/rust.png");
+	for (const id of THEME_IDS) expect(html).toContain(`/examples/${id}.png`);
 	const image = await SELF.fetch("https://example.com/examples/editor.png");
 	expect(image.status).toBe(200);
 	expect(image.headers.get("content-type")).toContain("image/png");
@@ -74,7 +77,7 @@ it("renders a png", async () => {
 		name: "generate_image",
 		arguments: {
 			code: "const answer = 42\n",
-			theme: "lagoon",
+			theme: "i2c",
 			title: "answer",
 		},
 	});

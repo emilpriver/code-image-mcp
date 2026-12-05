@@ -1,36 +1,36 @@
 import { Effect, Schema } from "effect";
 
 export const THEME_IDS = [
-	"hacker",
-	"iris",
-	"lilac",
-	"garnet",
-	"harbor",
-	"moss",
-	"lagoon",
-	"cobalt",
-	"marigold",
-	"ember",
-	"glacier",
-	"ink",
-	"dune",
-	"plum",
-	"slate",
-	"aurora",
-	"clay",
-	"storm",
-	"honey",
-	"orchid",
-	"pine",
-	"frost",
-	"lava",
-	"pearl",
-	"kelp",
-	"onyx",
-	"blush",
-	"fjord",
-	"saffron",
-	"voltage",
+	"tty",
+	"dma",
+	"pll",
+	"rst",
+	"uart",
+	"gpio",
+	"i2c",
+	"spi",
+	"tx",
+	"irq",
+	"adc",
+	"gnd",
+	"dram",
+	"nmi",
+	"bus",
+	"rf",
+	"ceramic",
+	"cs",
+	"bias",
+	"alert",
+	"pwm",
+	"clk",
+	"fault",
+	"sram",
+	"phy",
+	"mask",
+	"nack",
+	"miso",
+	"rx",
+	"vcc",
 ] as const;
 
 export const DESIGN_IDS = ["editor", "terminal", "rust"] as const;
@@ -109,8 +109,8 @@ const palette = (
 
 export const THEMES: readonly Theme[] = [
 	{
-		id: "hacker",
-		name: "Hacker",
+		id: "tty",
+		name: "TTY",
 		background: { from: "#06210F", to: "#000000" },
 		syntax: {
 			light: palette(
@@ -140,8 +140,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "iris",
-		name: "Iris",
+		id: "dma",
+		name: "DMA",
 		background: { from: "#2A1848", to: "#12081F" },
 		syntax: {
 			light: palette(
@@ -171,8 +171,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "lilac",
-		name: "Lilac",
+		id: "pll",
+		name: "PLL",
 		background: { from: "#3C3456", to: "#8E86B8" },
 		syntax: {
 			light: palette(
@@ -202,8 +202,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "garnet",
-		name: "Garnet",
+		id: "rst",
+		name: "RST",
 		background: { from: "#4A1024", to: "#1A0A10" },
 		syntax: {
 			light: palette(
@@ -233,8 +233,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "harbor",
-		name: "Harbor",
+		id: "uart",
+		name: "UART",
 		background: { from: "#1B3A4B", to: "#0E1C24" },
 		syntax: {
 			light: palette(
@@ -264,8 +264,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "moss",
-		name: "Moss",
+		id: "gpio",
+		name: "GPIO",
 		background: { from: "#1E3A24", to: "#0E1A12" },
 		syntax: {
 			light: palette(
@@ -295,8 +295,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "lagoon",
-		name: "Lagoon",
+		id: "i2c",
+		name: "I2C",
 		background: { from: "#0E3A3A", to: "#071616" },
 		syntax: {
 			light: palette(
@@ -326,8 +326,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "cobalt",
-		name: "Cobalt",
+		id: "spi",
+		name: "SPI",
 		background: { from: "#122A5C", to: "#070E22" },
 		syntax: {
 			light: palette(
@@ -357,8 +357,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "marigold",
-		name: "Marigold",
+		id: "tx",
+		name: "TX",
 		background: { from: "#7A3E12", to: "#2A1408" },
 		syntax: {
 			light: palette(
@@ -388,8 +388,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "ember",
-		name: "Ember",
+		id: "irq",
+		name: "IRQ",
 		background: { from: "#8A2A12", to: "#2A0A06" },
 		syntax: {
 			light: palette(
@@ -419,8 +419,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "glacier",
-		name: "Glacier",
+		id: "adc",
+		name: "ADC",
 		background: { from: "#E4F3FA", to: "#8FB8D0" },
 		syntax: {
 			light: palette(
@@ -450,8 +450,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "ink",
-		name: "Ink",
+		id: "gnd",
+		name: "GND",
 		background: { from: "#0C1220", to: "#05070E" },
 		syntax: {
 			light: palette(
@@ -481,8 +481,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "dune",
-		name: "Dune",
+		id: "dram",
+		name: "DRAM",
 		background: { from: "#E6D3B0", to: "#A88858" },
 		syntax: {
 			light: palette(
@@ -512,8 +512,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "plum",
-		name: "Plum",
+		id: "nmi",
+		name: "NMI",
 		background: { from: "#4A1848", to: "#1A0818" },
 		syntax: {
 			light: palette(
@@ -543,8 +543,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "slate",
-		name: "Slate",
+		id: "bus",
+		name: "Bus",
 		background: { from: "#3E4854", to: "#1C242C" },
 		syntax: {
 			light: palette(
@@ -574,8 +574,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "aurora",
-		name: "Aurora",
+		id: "rf",
+		name: "RF",
 		background: { from: "#12382C", to: "#2A1848" },
 		syntax: {
 			light: palette(
@@ -605,8 +605,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "clay",
-		name: "Clay",
+		id: "ceramic",
+		name: "Ceramic",
 		background: { from: "#C46A48", to: "#6A3224" },
 		syntax: {
 			light: palette(
@@ -636,8 +636,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "storm",
-		name: "Storm",
+		id: "cs",
+		name: "CS",
 		background: { from: "#243848", to: "#101820" },
 		syntax: {
 			light: palette(
@@ -667,8 +667,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "honey",
-		name: "Honey",
+		id: "bias",
+		name: "Bias",
 		background: { from: "#F0C45A", to: "#C48420" },
 		syntax: {
 			light: palette(
@@ -698,8 +698,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "orchid",
-		name: "Orchid",
+		id: "alert",
+		name: "Alert",
 		background: { from: "#E07AA8", to: "#8A3068" },
 		syntax: {
 			light: palette(
@@ -729,8 +729,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "pine",
-		name: "Pine",
+		id: "pwm",
+		name: "PWM",
 		background: { from: "#0C2818", to: "#041008" },
 		syntax: {
 			light: palette(
@@ -760,8 +760,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "frost",
-		name: "Frost",
+		id: "clk",
+		name: "CLK",
 		background: { from: "#F4FBFD", to: "#C5DCE8" },
 		syntax: {
 			light: palette(
@@ -791,8 +791,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "lava",
-		name: "Lava",
+		id: "fault",
+		name: "Fault",
 		background: { from: "#140606", to: "#A81810" },
 		syntax: {
 			light: palette(
@@ -822,8 +822,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "pearl",
-		name: "Pearl",
+		id: "sram",
+		name: "SRAM",
 		background: { from: "#F7F1E8", to: "#D9D0C4" },
 		syntax: {
 			light: palette(
@@ -853,8 +853,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "kelp",
-		name: "Kelp",
+		id: "phy",
+		name: "PHY",
 		background: { from: "#1A4A40", to: "#0A221C" },
 		syntax: {
 			light: palette(
@@ -884,8 +884,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "onyx",
-		name: "Onyx",
+		id: "mask",
+		name: "Mask",
 		background: { from: "#0E0E0E", to: "#2A2416" },
 		syntax: {
 			light: palette(
@@ -915,8 +915,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "blush",
-		name: "Blush",
+		id: "nack",
+		name: "NACK",
 		background: { from: "#F8D5E0", to: "#E09AB0" },
 		syntax: {
 			light: palette(
@@ -946,8 +946,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "fjord",
-		name: "Fjord",
+		id: "miso",
+		name: "MISO",
 		background: { from: "#163044", to: "#0A1824" },
 		syntax: {
 			light: palette(
@@ -977,8 +977,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "saffron",
-		name: "Saffron",
+		id: "rx",
+		name: "RX",
 		background: { from: "#F2C14A", to: "#E07A20" },
 		syntax: {
 			light: palette(
@@ -1008,8 +1008,8 @@ export const THEMES: readonly Theme[] = [
 		},
 	},
 	{
-		id: "voltage",
-		name: "Voltage",
+		id: "vcc",
+		name: "VCC",
 		background: { from: "#10140A", to: "#C6E020" },
 		syntax: {
 			light: palette(
@@ -1046,7 +1046,7 @@ export const settings = {
 	languages: LANGUAGE_IDS,
 	designs: DESIGN_IDS,
 	defaults: {
-		theme: "lilac" as const,
+		theme: "pll" as const,
 		language: "typescript" as const,
 		design: "editor" as const,
 		darkMode: true,
