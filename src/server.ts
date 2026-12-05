@@ -48,7 +48,7 @@ export const createServer = () => {
 		{
 			title: "List settings",
 			description:
-				"List the languages, padding, export scale, defaults, and size limits accepted by generate_image.",
+				"List the languages, designs, padding, export scale, defaults, and size limits accepted by generate_image.",
 		},
 		async () => text(settings),
 	);
@@ -58,7 +58,7 @@ export const createServer = () => {
 		{
 			title: "Generate code image",
 			description:
-				"Render source code as a PNG in a themed editor window. Use list_themes and list_settings for the allowed values. The image comes back as an image content block.",
+				"Render source code as a PNG. Choose a theme and a design: editor, terminal, or rust. Use list_themes and list_settings for the allowed values. The image comes back as an image content block.",
 			inputSchema: asMcpSchema(GenerateImageInput),
 		},
 		async (input) =>
@@ -71,7 +71,7 @@ export const createServer = () => {
 							{ type: "image" as const, data: image.base64, mimeType: "image/png" as const },
 							{
 								type: "text" as const,
-								text: `${image.theme} ${image.width}x${image.height} at ${image.scale}x`,
+								text: `${image.design} ${image.theme} ${image.width}x${image.height} at ${image.scale}x`,
 							},
 						],
 					};

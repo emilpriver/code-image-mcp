@@ -10,4 +10,4 @@ npm test
 npm run dev
 ```
 
-The local endpoint is `http://localhost:5173/mcp`. Deploy with `npm run deploy` when you want it on your Cloudflare account. The endpoint has no authentication.
+The homepage is `http://localhost:5173/`. The MCP endpoint is `http://localhost:5173/mcp`. `npm run deploy` publishes both with the `cf` CLI. In production the homepage is `https://code-image.priver.dev/` and the MCP endpoint is `https://code-image.priver.dev/mcp`. It has no authentication.

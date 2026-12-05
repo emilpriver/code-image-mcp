@@ -113,8 +113,10 @@ const draw = (request: ImageRequest, lines: readonly DrawnLine[]) => {
 		? String(Math.max(lines.length, 1)).length * CHAR_WIDTH + 16
 		: 0;
 	const contentWidth = Math.max(longest * CHAR_WIDTH, 180);
+	const headerHeight =
+		request.design === "terminal" ? 36 : request.design === "rust" ? 40 : HEADER_HEIGHT;
 	const windowWidth = INNER_PAD * 2 + gutter + contentWidth;
-	const windowHeight = HEADER_HEIGHT + INNER_PAD + Math.max(lines.length, 1) * LINE_HEIGHT + 8;
+	const windowHeight = headerHeight + INNER_PAD + Math.max(lines.length, 1) * LINE_HEIGHT + 8;
 	const width = Math.ceil(windowWidth + request.padding * 2);
 	const height = Math.ceil(windowHeight + request.padding * 2);
 	const pixels = width * request.scale * height * request.scale;
@@ -128,9 +130,16 @@ const draw = (request: ImageRequest, lines: readonly DrawnLine[]) => {
 	const highlight = request.darkMode ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)";
 	const originX = request.padding;
 	const originY = request.padding;
-	const title = request.title.length > 0 ? request.title : "Untitled";
+	const label =
+		request.title.length > 0
+			? request.title
+			: request.design === "terminal"
+				? "zsh"
+				: request.design === "rust"
+					? "main.rs"
+					: "Untitled";
 	const textNodes = lines.map((line, index) => {
-		const y = originY + HEADER_HEIGHT + INNER_PAD + index * LINE_HEIGHT;
+		const y = originY + headerHeight + INNER_PAD + index * LINE_HEIGHT;
 		const x = originX + INNER_PAD + gutter;
 		const background = line.highlighted
 			? `<rect x="${originX + 8}" y="${y - FONT_SIZE}" width="${windowWidth - 16}" height="${LINE_HEIGHT}" fill="${highlight}"/>`
@@ -146,10 +155,25 @@ const draw = (request: ImageRequest, lines: readonly DrawnLine[]) => {
 			.join("");
 		return `${background}${numbers}<text x="${x}" y="${y}" fill="${palette.foreground}" font-size="${FONT_SIZE}" xml:space="preserve">${spans}</text>`;
 	});
-	const background = request.background
-		? `<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${request.theme.background.from}"/><stop offset="1" stop-color="${request.theme.background.to}"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#bg)"/>`
+	const radius = request.design === "terminal" ? 8 : request.design === "rust" ? 4 : 12;
+	const gradient = request.background
+		? `<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${request.theme.background.from}"/><stop offset="1" stop-color="${request.theme.background.to}"/></linearGradient>`
 		: "";
-	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${background}<rect x="${originX}" y="${originY}" width="${windowWidth}" height="${windowHeight}" rx="12" fill="${windowFill}"/><circle cx="${originX + 22}" cy="${originY + 22}" r="6" fill="#FF5F57"/><circle cx="${originX + 42}" cy="${originY + 22}" r="6" fill="#FEBC2E"/><circle cx="${originX + 62}" cy="${originY + 22}" r="6" fill="#28C840"/><text x="${originX + 84}" y="${originY + 27}" fill="${titleColor}" font-size="13">${escapeXml(title)}</text>${textNodes.join("")}</svg>`;
+	const backdrop = request.background ? `<rect width="100%" height="100%" fill="url(#bg)"/>` : "";
+	const chrome = (() => {
+		if (request.design === "terminal") {
+			const bar = request.darkMode ? "#101010" : "#E4E4E7";
+			const body = request.darkMode ? "#0c0c0c" : "#F4F4F5";
+			return `<rect x="${originX}" y="${originY}" width="${windowWidth}" height="${windowHeight}" fill="${body}"/><rect x="${originX}" y="${originY}" width="${windowWidth}" height="${headerHeight}" fill="${bar}"/><text x="${originX + 16}" y="${originY + 23}" fill="${palette.keyword}" font-size="14">$</text><text x="${originX + 32}" y="${originY + 23}" fill="${titleColor}" font-size="13">${escapeXml(label)}</text>`;
+		}
+		if (request.design === "rust") {
+			const body = request.darkMode ? "#1c1917" : "#FAF7F5";
+			const accent = "#F74C00";
+			return `<rect x="${originX}" y="${originY}" width="${windowWidth}" height="${windowHeight}" fill="${body}"/><rect x="${originX}" y="${originY}" width="4" height="${windowHeight}" fill="${accent}"/><text x="${originX + 18}" y="${originY + 26}" fill="${titleColor}" font-size="13">${escapeXml(label)}</text><text x="${originX + windowWidth - 32}" y="${originY + 26}" fill="${accent}" font-size="12">rs</text>`;
+		}
+		return `<rect x="${originX}" y="${originY}" width="${windowWidth}" height="${windowHeight}" fill="${windowFill}"/><circle cx="${originX + 22}" cy="${originY + 22}" r="6" fill="#FF5F57"/><circle cx="${originX + 42}" cy="${originY + 22}" r="6" fill="#FEBC2E"/><circle cx="${originX + 62}" cy="${originY + 22}" r="6" fill="#28C840"/><text x="${originX + 84}" y="${originY + 27}" fill="${titleColor}" font-size="13">${escapeXml(label)}</text>`;
+	})();
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs>${gradient}<clipPath id="card"><rect x="${originX}" y="${originY}" width="${windowWidth}" height="${windowHeight}" rx="${radius}"/></clipPath></defs>${backdrop}<g clip-path="url(#card)">${chrome}${textNodes.join("")}</g></svg>`;
 	return { svg, width, height };
 };
 
@@ -200,6 +224,7 @@ export const renderImage = Effect.fn("renderImage")(function* (request: ImageReq
 		width: png.width,
 		height: png.height,
 		theme: request.theme.id,
+		design: request.design,
 		scale: request.scale,
 	};
 });

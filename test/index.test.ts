@@ -39,6 +39,27 @@ const rpc = async (method: string, params: unknown) => {
 	return { status: response.status, body: JSON.parse(payload) as RpcBody };
 };
 
+it("serves a homepage that explains the endpoint", async () => {
+	const response = await SELF.fetch("https://example.com/");
+	expect(response.status).toBe(200);
+	expect(response.headers.get("content-type")).toContain("text/html");
+	const html = await response.text();
+	expect(html).toContain("https://code-image.priver.dev/mcp");
+	expect(html).toContain("list_themes");
+	expect(html).toContain("generate_image");
+	expect(html).toContain("/examples/editor.png");
+	expect(html).toContain("/examples/terminal.png");
+	expect(html).toContain("/examples/rust.png");
+	const image = await SELF.fetch("https://example.com/examples/editor.png");
+	expect(image.status).toBe(200);
+	expect(image.headers.get("content-type")).toContain("image/png");
+	const bytes = new Uint8Array(await image.arrayBuffer());
+	expect(bytes[0]).toBe(0x89);
+	expect(bytes[1]).toBe(0x50);
+	expect(bytes[2]).toBe(0x4e);
+	expect(bytes[3]).toBe(0x47);
+});
+
 it("lists the image tools", async () => {
 	const { status, body } = await rpc("tools/list", {});
 	expect(status).toBe(200);
@@ -53,7 +74,7 @@ it("renders a png", async () => {
 		name: "generate_image",
 		arguments: {
 			code: "const answer = 42\n",
-			theme: "midnight",
+			theme: "lagoon",
 			title: "answer",
 		},
 	});
@@ -62,7 +83,10 @@ it("renders a png", async () => {
 	const image = body.result?.content?.find((block) => block.type === "image");
 	expect(image?.mimeType).toBe("image/png");
 	const bytes = Uint8Array.from(atob(image?.data ?? ""), (char) => char.charCodeAt(0));
-	expect(bytes.slice(0, 4)).toEqual([0x89, 0x50, 0x4e, 0x47]);
+	expect(bytes[0]).toBe(0x89);
+	expect(bytes[1]).toBe(0x50);
+	expect(bytes[2]).toBe(0x4e);
+	expect(bytes[3]).toBe(0x47);
 });
 
 it("rejects an unknown theme", async () => {
