@@ -51,6 +51,8 @@ it("serves a homepage that explains the endpoint", async () => {
 	expect(html).toContain('id="fontSelect"');
 	expect(html).toContain('id="fontSizeSelect"');
 	expect(html).toContain('id="directCode"');
+	expect(html).toContain('id="previewGhost"');
+	expect(html).toContain('id="paddingGroup"');
 	expect(html).toContain('id="downloadBtn"');
 	expect(html).toContain("/api/image");
 	expect(html).toContain("/llms.txt");

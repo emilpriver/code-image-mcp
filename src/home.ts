@@ -111,8 +111,9 @@ const paletteOverrideOptions = [
 	...THEMES.map((t) => `<option value="${t.id}">${escapeXml(t.name)} (${t.id})</option>`),
 ].join("");
 
-const paddingOptions = PADDING_OPTIONS.map(
-	(p) => `<option value="${p}"${p === 64 ? " selected" : ""}>${p}px</option>`,
+const paddingButtons = PADDING_OPTIONS.map(
+	(p) =>
+		`<button type="button" class="seg-btn${p === 64 ? " active" : ""}" data-pad="${p}" aria-pressed="${p === 64 ? "true" : "false"}">${p}</button>`,
 ).join("");
 
 const sceneCards = SCENES.map(
@@ -299,20 +300,40 @@ code, pre, textarea, select, input { font-family: var(--mono); }
 .artboard {
   position: relative;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
   max-width: 100%;
   border-radius: 10px;
+  overflow: hidden;
   box-shadow: 0 22px 60px rgba(0, 0, 0, 0.35);
   outline: none;
+  will-change: width, height;
 }
 .artboard:focus-within {
   box-shadow: 0 0 0 2px var(--ring), 0 22px 60px rgba(0, 0, 0, 0.42);
 }
+.stage-ghost {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+}
+.stage-ghost.behind {
+  z-index: 0;
+}
 .stage-canvas {
+  position: relative;
+  z-index: 1;
   display: flex;
   justify-content: center;
   align-items: center;
   max-width: 100%;
 }
+.stage-ghost svg,
 .stage-canvas img,
 .stage-canvas svg {
   max-width: 100%;
@@ -322,9 +343,8 @@ code, pre, textarea, select, input { font-family: var(--mono); }
   height: auto;
   display: block;
   border-radius: 10px;
-  transition: opacity 0.1s ease;
 }
-.stage.loading .stage-canvas { opacity: 0.78; }
+.stage.loading .stage-canvas { opacity: 0.85; transition: opacity 0.14s ease; }
 
 /* Direct in-image transparent editor overlay */
 #directCode {
@@ -436,6 +456,36 @@ code, pre, textarea, select, input { font-family: var(--mono); }
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+.insp-row.pad-row {
+  grid-template-columns: minmax(0, 1fr) 92px;
+}
+.seg-group {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  padding: 2px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.seg-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 5px 0;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+.seg-btn:hover { color: var(--ink); }
+.seg-btn.active {
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .field label {
@@ -624,6 +674,7 @@ footer a { font-family: var(--mono); }
     <div class="canvas-toast" id="canvasToast"></div>
     <div class="stage" id="stage">
       <div class="artboard" id="artboard" tabindex="0" aria-label="Interactive code image canvas — click to edit or paste code">
+        <div class="stage-ghost" id="previewGhost" aria-hidden="true"></div>
         <div class="stage-canvas" id="previewCanvas">
           <img id="previewImg" src="/examples/scene-aurora.png" alt="Live code image preview">
         </div>
@@ -686,13 +737,15 @@ footer a { font-family: var(--mono); }
 
     <div class="insp-group">
       <div class="insp-title"><span>Layout &amp; Export</span></div>
-      <div class="insp-row">
+      <div class="insp-row pad-row">
         <div class="field">
-          <label for="paddingSelect">Padding</label>
-          <select id="paddingSelect">${paddingOptions}</select>
+          <label>Padding</label>
+          <div class="seg-group" id="paddingGroup" role="group" aria-label="Padding">
+            ${paddingButtons}
+          </div>
         </div>
         <div class="field">
-          <label for="scaleSelect">Export Scale</label>
+          <label for="scaleSelect">Scale</label>
           <select id="scaleSelect">
             <option value="2" selected>2x</option>
             <option value="4">4x</option>
@@ -887,6 +940,7 @@ footer a { font-family: var(--mono); }
   const canvasToast = el("canvasToast");
   const stage = el("stage");
   const artboard = el("artboard");
+  const previewGhost = el("previewGhost");
   const previewCanvas = el("previewCanvas");
   const directCode = el("directCode");
   const stageError = el("stageError");
@@ -902,7 +956,7 @@ footer a { font-family: var(--mono); }
   const designField = el("designField");
   const paletteSelect = el("paletteSelect");
   const paletteField = el("paletteField");
-  const paddingSelect = el("paddingSelect");
+  const paddingGroup = el("paddingGroup");
   const scaleSelect = el("scaleSelect");
   const titleInput = el("titleInput");
   const focusInput = el("focusInput");
@@ -916,11 +970,49 @@ footer a { font-family: var(--mono); }
   const copyMcpBtn = el("copyMcpBtn");
   const shareBtn = el("shareBtn");
 
+  let currentPadding = 64;
   let timer = null;
   let toastTimer = null;
+  let loadingTimer = null;
   let inFlight = false;
   let pendingRender = false;
+  let pendingMode = "none";
+  let prevSvgMarkup = "";
+  let activeAnims = [];
+  let animGen = 0;
+  let ghostSeq = 0;
   let loadedFonts = new Set();
+
+  const setPadding = (val) => {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return;
+    currentPadding = n;
+    paddingGroup.querySelectorAll("[data-pad]").forEach((btn) => {
+      const on = Number(btn.dataset.pad) === n;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  };
+
+  const prefersReducedMotion = () =>
+    typeof window !== "undefined" &&
+    window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const scopeSvgIds = (markup, prefix) => {
+    const ids = new Set();
+    for (const m of markup.matchAll(/\\bid="([^"]+)"/g)) ids.add(m[1]);
+    if (ids.size === 0) return markup;
+    let out = markup;
+    for (const id of ids) {
+      const next = prefix + id;
+      out = out
+        .replaceAll('id="' + id + '"', 'id="' + next + '"')
+        .replaceAll("url(#" + id + ")", "url(#" + next + ")")
+        .replaceAll('href="#' + id + '"', 'href="#' + next + '"');
+    }
+    return out;
+  };
 
   const showToast = (msg) => {
     canvasToast.textContent = msg;
@@ -944,19 +1036,188 @@ footer a { font-family: var(--mono); }
     const vbParts = vb.split(/\\s+/).map(Number);
     const vbW = vbParts[2] || 1;
     const rect = svg.getBoundingClientRect();
+    const artRect = artboard.getBoundingClientRect();
     if (!rect.width) return;
     const scale = rect.width / vbW;
+    const offsetX = rect.left - artRect.left;
+    const offsetY = rect.top - artRect.top;
     const fs = Number(svg.getAttribute("data-font-size") || 16);
     const lh = Number(svg.getAttribute("data-line-height") || 24);
     const isDark = svg.getAttribute("data-dark") !== "0";
     directCode.classList.toggle("light-caret", !isDark);
-    directCode.style.left = (bx * scale).toFixed(2) + "px";
-    directCode.style.top = (by * scale).toFixed(2) + "px";
+    directCode.style.left = (offsetX + bx * scale).toFixed(2) + "px";
+    directCode.style.top = (offsetY + by * scale).toFixed(2) + "px";
     directCode.style.width = (bw * scale).toFixed(2) + "px";
     directCode.style.height = (bh * scale).toFixed(2) + "px";
     directCode.style.fontSize = (fs * scale).toFixed(2) + "px";
     directCode.style.lineHeight = (lh * scale).toFixed(2) + "px";
     directCode.style.fontFamily = "'" + (FONT_FAMILIES[fontSelect.value] || "JetBrains Mono") + "', monospace";
+  };
+
+  const clearPreviewAnimations = () => {
+    for (const a of activeAnims) {
+      try { a.cancel(); } catch {}
+    }
+    activeAnims = [];
+    previewGhost.innerHTML = "";
+    previewGhost.className = "stage-ghost";
+    previewGhost.style.cssText = "";
+    artboard.style.width = "";
+    artboard.style.height = "";
+    previewCanvas.style.cssText = "";
+    const cur = previewCanvas.querySelector("svg");
+    if (cur) {
+      cur.style.width = "";
+      cur.style.height = "";
+      cur.style.maxWidth = "";
+      cur.style.maxHeight = "";
+    }
+  };
+
+  const animatePreviewSwap = (nextSvg, mode) => {
+    const liveArtRect = artboard.getBoundingClientRect();
+    const liveSvg = previewCanvas.querySelector("svg");
+    const liveSvgRect = liveSvg ? liveSvg.getBoundingClientRect() : liveArtRect;
+    const prevMarkup = prevSvgMarkup;
+    const gen = ++animGen;
+
+    clearPreviewAnimations();
+    previewCanvas.innerHTML = nextSvg;
+    prevSvgMarkup = nextSvg;
+
+    const newSvg = previewCanvas.querySelector("svg");
+    const toRect = newSvg ? newSvg.getBoundingClientRect() : null;
+    const canAnimate =
+      mode !== "none" &&
+      Boolean(prevMarkup) &&
+      Boolean(newSvg) &&
+      Boolean(toRect && toRect.width && toRect.height && liveArtRect.width && liveArtRect.height) &&
+      typeof artboard.animate === "function" &&
+      !prefersReducedMotion();
+
+    if (!canAnimate) {
+      positionDirectEditor();
+      return;
+    }
+
+    const fromW = liveArtRect.width;
+    const fromH = liveArtRect.height;
+    const toW = toRect.width;
+    const toH = toRect.height;
+    const sizeChanged = Math.abs(toW - fromW) > 1.5 || Math.abs(toH - fromH) > 1.5;
+    const ease = "cubic-bezier(0.22, 1, 0.36, 1)";
+
+    if (mode === "resize") {
+      if (!sizeChanged) {
+        positionDirectEditor();
+        return;
+      }
+      newSvg.style.width = toW.toFixed(2) + "px";
+      newSvg.style.height = toH.toFixed(2) + "px";
+      newSvg.style.maxWidth = "none";
+      newSvg.style.maxHeight = "none";
+      const resizeAnim = artboard.animate(
+        [
+          { width: fromW.toFixed(2) + "px", height: fromH.toFixed(2) + "px" },
+          { width: toW.toFixed(2) + "px", height: toH.toFixed(2) + "px" },
+        ],
+        { duration: 170, easing: ease },
+      );
+      activeAnims = [resizeAnim];
+      positionDirectEditor();
+      resizeAnim.finished.catch(() => {}).finally(() => {
+        if (gen !== animGen) return;
+        clearPreviewAnimations();
+        positionDirectEditor();
+      });
+      return;
+    }
+
+    // Full studio transition (padding, scene/theme, font, fontSize, darkMode, backdrop, line numbers, paste)
+    previewGhost.innerHTML = scopeSvgIds(prevMarkup, "g" + (++ghostSeq) + "_");
+    const ghostSvg = previewGhost.querySelector("svg");
+    if (!ghostSvg) {
+      positionDirectEditor();
+      return;
+    }
+
+    newSvg.style.width = toW.toFixed(2) + "px";
+    newSvg.style.height = toH.toFixed(2) + "px";
+    newSvg.style.maxWidth = "none";
+    newSvg.style.maxHeight = "none";
+    ghostSvg.style.width = liveSvgRect.width.toFixed(2) + "px";
+    ghostSvg.style.height = liveSvgRect.height.toFixed(2) + "px";
+    ghostSvg.style.maxWidth = "none";
+    ghostSvg.style.maxHeight = "none";
+
+    const expanding = toW >= fromW - 1 && toH >= fromH - 1;
+    const shrinking = toW <= fromW + 1 && toH <= fromH + 1;
+    const anims = [];
+
+    if (sizeChanged) {
+      anims.push(
+        artboard.animate(
+          [
+            { width: fromW.toFixed(2) + "px", height: fromH.toFixed(2) + "px" },
+            { width: toW.toFixed(2) + "px", height: toH.toFixed(2) + "px" },
+          ],
+          { duration: 320, easing: ease },
+        ),
+      );
+    }
+
+    if (!sizeChanged || expanding) {
+      previewGhost.className = "stage-ghost";
+      previewGhost.style.opacity = "1";
+      anims.push(
+        previewGhost.animate(
+          [{ opacity: 1 }, { opacity: 0 }],
+          { duration: 220, easing: ease, fill: "forwards" },
+        ),
+      );
+    } else if (shrinking) {
+      previewGhost.className = "stage-ghost behind";
+      previewGhost.style.opacity = "1";
+      anims.push(
+        previewCanvas.animate(
+          [{ opacity: 0 }, { opacity: 1 }],
+          { duration: 240, easing: ease },
+        ),
+      );
+    } else {
+      previewGhost.className = "stage-ghost";
+      previewGhost.style.opacity = "1";
+      const sx = (toW / fromW).toFixed(4);
+      const sy = (toH / fromH).toFixed(4);
+      const ix = (fromW / toW).toFixed(4);
+      const iy = (fromH / toH).toFixed(4);
+      anims.push(
+        previewGhost.animate(
+          [
+            { opacity: 1, transform: "scale(1, 1)" },
+            { opacity: 0, transform: "scale(" + sx + ", " + sy + ")" },
+          ],
+          { duration: 260, easing: ease, fill: "forwards" },
+        ),
+      );
+      anims.push(
+        previewCanvas.animate(
+          [
+            { transform: "scale(" + ix + ", " + iy + ")" },
+            { transform: "scale(1, 1)" },
+          ],
+          { duration: 320, easing: ease },
+        ),
+      );
+    }
+
+    activeAnims = anims;
+    positionDirectEditor();
+    Promise.all(anims.map((a) => a.finished.catch(() => {}))).finally(() => {
+      if (gen !== animGen) return;
+      clearPreviewAnimations();
+      positionDirectEditor();
+    });
   };
 
   const parseFocusLines = (raw) => {
@@ -995,7 +1256,7 @@ footer a { font-family: var(--mono); }
       fontSize: Number(fontSizeSelect.value),
       darkMode: darkModeToggle.checked,
       background: bgToggle.checked,
-      padding: Number(paddingSelect.value),
+      padding: currentPadding,
       lineNumbers: lineNumbersToggle.checked,
       title: titleInput.value,
       scale: forExport ? Number(scaleSelect.value) : 2,
@@ -1021,7 +1282,7 @@ footer a { font-family: var(--mono); }
         l: langSelect.value,
         d: designSelect.value,
         p: paletteSelect.value,
-        pad: paddingSelect.value,
+        pad: String(currentPadding),
         sc: scaleSelect.value,
         t: titleInput.value,
         hl: focusInput.value,
@@ -1050,7 +1311,7 @@ footer a { font-family: var(--mono); }
       if (state.l && langSelect.querySelector('option[value="' + state.l + '"]')) langSelect.value = state.l;
       if (state.d && designSelect.querySelector('option[value="' + state.d + '"]')) designSelect.value = state.d;
       if (typeof state.p === "string") paletteSelect.value = state.p;
-      if (state.pad) paddingSelect.value = String(state.pad);
+      if (state.pad) setPadding(state.pad);
       if (state.sc) scaleSelect.value = String(state.sc);
       if (typeof state.t === "string") titleInput.value = state.t;
       if (typeof state.hl === "string") focusInput.value = state.hl;
@@ -1101,15 +1362,18 @@ footer a { font-family: var(--mono); }
     }
   };
 
-  const renderPreview = async () => {
+  const renderPreview = async (mode = "full") => {
     if (inFlight) {
       pendingRender = true;
+      if (mode === "full" || (mode === "resize" && pendingMode === "none")) pendingMode = mode;
       return;
     }
     inFlight = true;
     pendingRender = false;
+    pendingMode = "none";
     syncFieldStates();
-    stage.classList.add("loading");
+    clearTimeout(loadingTimer);
+    loadingTimer = setTimeout(() => stage.classList.add("loading"), 180);
     stageError.classList.remove("visible");
     const payload = buildPayload(false);
     const exportScale = Number(scaleSelect.value);
@@ -1118,8 +1382,7 @@ footer a { font-family: var(--mono); }
         requestRender(payload, { format: "svg" }),
         ensureFontLoaded(payload.font),
       ]);
-      previewCanvas.innerHTML = svg;
-      positionDirectEditor();
+      animatePreviewSwap(svg, mode);
       const w = Number(res.headers.get("x-image-width") || 0);
       const h = Number(res.headers.get("x-image-height") || 0);
       const label = payload.scene ? "scene:" + payload.scene : payload.design + " · " + payload.theme;
@@ -1136,17 +1399,22 @@ footer a { font-family: var(--mono); }
       stageStatus.textContent = "error";
     } finally {
       inFlight = false;
+      clearTimeout(loadingTimer);
       stage.classList.remove("loading");
-      if (pendingRender) renderPreview();
+      if (pendingRender) {
+        const nextMode = pendingMode;
+        pendingMode = "none";
+        renderPreview(nextMode);
+      }
     }
   };
 
-  const scheduleRender = (delay = 0) => {
+  const scheduleRender = (delay = 0, mode = "full") => {
     clearTimeout(timer);
     if (delay <= 0) {
-      renderPreview();
+      renderPreview(mode);
     } else {
-      timer = setTimeout(renderPreview, delay);
+      timer = setTimeout(() => renderPreview(mode), delay);
     }
   };
 
@@ -1158,7 +1426,7 @@ footer a { font-family: var(--mono); }
     const next = node.value.slice(0, start) + "  " + node.value.slice(end);
     setCode(next);
     node.selectionStart = node.selectionEnd = start + 2;
-    scheduleRender(35);
+    scheduleRender(35, "resize");
   };
 
   const applyPastedCode = (text, labelPrefix = "Pasted") => {
@@ -1167,18 +1435,18 @@ footer a { font-family: var(--mono); }
     setCode(cleaned);
     const lines = cleaned.split("\\n").length;
     showToast(labelPrefix + " " + lines + (lines === 1 ? " line" : " lines"));
-    scheduleRender(0);
+    scheduleRender(0, "full");
   };
 
   directCode.addEventListener("input", () => {
     setCode(directCode.value, directCode);
-    scheduleRender(45);
+    scheduleRender(45, "resize");
   });
   directCode.addEventListener("keydown", (e) => handleTabKey(directCode, e));
 
   codeInput.addEventListener("input", () => {
     setCode(codeInput.value, codeInput);
-    scheduleRender(45);
+    scheduleRender(45, "resize");
   });
   codeInput.addEventListener("keydown", (e) => handleTabKey(codeInput, e));
 
@@ -1227,7 +1495,9 @@ footer a { font-family: var(--mono); }
   });
 
   if (typeof ResizeObserver !== "undefined") {
-    new ResizeObserver(() => positionDirectEditor()).observe(previewCanvas);
+    const ro = new ResizeObserver(() => positionDirectEditor());
+    ro.observe(previewCanvas);
+    ro.observe(artboard);
   }
   window.addEventListener("resize", positionDirectEditor);
 
@@ -1238,21 +1508,30 @@ footer a { font-family: var(--mono); }
     if (!next) return;
     styleSelect.value = next.value;
     applyStyleDefaults();
-    scheduleRender(0);
+    scheduleRender(0, "full");
   };
 
   prevStyleBtn.addEventListener("click", () => stepStyle(-1));
   nextStyleBtn.addEventListener("click", () => stepStyle(1));
 
-  styleSelect.addEventListener("change", () => { applyStyleDefaults(); scheduleRender(0); });
-  styleSelect.addEventListener("input", () => { applyStyleDefaults(); scheduleRender(0); });
+  styleSelect.addEventListener("change", () => { applyStyleDefaults(); scheduleRender(0, "full"); });
+  styleSelect.addEventListener("input", () => { applyStyleDefaults(); scheduleRender(0, "full"); });
 
-  [fontSelect, fontSizeSelect, langSelect, designSelect, paletteSelect, paddingSelect, scaleSelect, darkModeToggle, bgToggle, lineNumbersToggle].forEach((node) => {
-    node.addEventListener("change", () => scheduleRender(0));
-    node.addEventListener("input", () => scheduleRender(0));
+  paddingGroup.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-pad]");
+    if (!btn) return;
+    const next = Number(btn.dataset.pad);
+    if (next === currentPadding) return;
+    setPadding(next);
+    scheduleRender(0, "full");
+  });
+
+  [fontSelect, fontSizeSelect, langSelect, designSelect, paletteSelect, scaleSelect, darkModeToggle, bgToggle, lineNumbersToggle].forEach((node) => {
+    node.addEventListener("change", () => scheduleRender(0, "full"));
+    node.addEventListener("input", () => scheduleRender(0, "full"));
   });
   [titleInput, focusInput].forEach((node) => {
-    node.addEventListener("input", () => scheduleRender(60));
+    node.addEventListener("input", () => scheduleRender(60, "resize"));
   });
 
   const flash = (btn, text) => {
@@ -1340,7 +1619,7 @@ footer a { font-family: var(--mono); }
 
   readHash();
   syncFieldStates();
-  renderPreview();
+  renderPreview("none");
 
   if (typeof navigator !== "undefined" && navigator.modelContext && typeof navigator.modelContext.registerTool === "function") {
     try {
