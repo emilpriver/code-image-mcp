@@ -1,4 +1,4 @@
-import { DESIGN_IDS, LANGUAGE_IDS, THEMES, settings } from "./catalog.ts";
+import { DESIGN_IDS, LANGUAGE_IDS, SCENES, SCENE_IDS, THEMES, settings } from "./catalog.ts";
 
 const endpoint = "https://code-image.priver.dev/mcp";
 
@@ -21,16 +21,21 @@ const claudeConfig = `{
 
 const callExample = `{
   "code": "export const answer = 42\\n",
-  "theme": "tty",
-  "design": "ghostty",
-  "language": "typescript"
+  "scene": "pcb",
+  "language": "typescript",
+  "lineNumbers": true
 }`;
 
 const languages = LANGUAGE_IDS.join(", ");
 const designs = DESIGN_IDS.join(", ");
+const scenes = SCENE_IDS.join(", ");
+const sceneCards = SCENES.map(
+	(scene) =>
+		`<figure><img src="/examples/scene-${scene.id}.png" alt="${scene.name}" loading="lazy" width="1200" height="580"><figcaption><code>${scene.id}</code> — ${scene.name}</figcaption></figure>`,
+).join("");
 const themeCards = THEMES.map(
 	(theme) =>
-		`<figure><img src="/examples/${theme.id}.png" alt="${theme.name}" width="800" height="420"><figcaption><code>${theme.id}</code></figcaption></figure>`,
+		`<figure><img src="/examples/${theme.id}.png" alt="${theme.name}" loading="lazy" width="800" height="420"><figcaption><code>${theme.id}</code></figcaption></figure>`,
 ).join("");
 
 export const homepage = () => `<!doctype html>
@@ -168,19 +173,28 @@ footer a { font-family: var(--mono); }
   <h2>tools</h2>
   <div class="tools">
     <div>
+      <code>list_scenes</code>
+      <p>${SCENES.length} procedural SVG scenes with bespoke backdrops, card materials, and default palettes.</p>
+    </div>
+    <div>
       <code>list_themes</code>
       <p>Theme ids, background gradient, light and dark syntax colors.</p>
     </div>
     <div>
       <code>list_settings</code>
-      <p>Languages, designs, padding, scale, defaults, limits.</p>
+      <p>Languages, designs, scenes, padding, scale, defaults, limits.</p>
     </div>
     <div>
       <code>generate_image</code>
-      <p>Code in. <code>image/png</code> back. Optional theme, language, design, dark mode, background, padding, line numbers, title, scale, highlighted lines.</p>
+      <p>Code in. <code>image/png</code> back. Optional scene, theme, language, design, dark mode, background, padding, line numbers, title, scale, highlighted lines.</p>
     </div>
   </div>
   <p class="meta">Default theme <code>${settings.defaults.theme}</code>, design <code>${settings.defaults.design}</code>. Padding ${settings.padding.join(" ")}. Scale ${settings.scale.join(" ")}. Languages: ${languages}. Limits: ${settings.limits.maxCharacters} characters, ${settings.limits.maxLines} lines, ${settings.limits.maxColumns} columns, ${settings.limits.maxPixels.toLocaleString("en-US")} pixels.</p>
+</section>
+<section id="scenes">
+  <h2>scenes</h2>
+  <p class="meta">${SCENES.length} procedural SVG scenes: <code>${scenes}</code></p>
+  <div class="themes">${sceneCards}</div>
 </section>
 <section id="designs">
   <h2>designs</h2>

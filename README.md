@@ -2,7 +2,7 @@
 
 A Cloudflare Worker that serves an MCP endpoint for themed code images.
 
-`list_themes` and `list_settings` describe the options. `generate_image` takes source code and returns a PNG.
+`list_scenes`, `list_themes`, and `list_settings` describe the options (20 procedural SVG scenes, 30 color themes, and 7 window designs). `generate_image` takes source code and returns a PNG.
 
 ```sh
 npm install

@@ -11,6 +11,7 @@ import {
 } from "./catalog.ts";
 import { jetBrainsMono } from "./font.ts";
 import { highlight, type Token, type TokenKind } from "./highlight.ts";
+import { renderSceneSvg, sceneTextOptions } from "./scenes.ts";
 
 const FONT_SIZE = 16;
 const CHAR_WIDTH = 9.6;
@@ -112,9 +113,12 @@ const draw = (request: ImageRequest, lines: readonly DrawnLine[]) => {
 	const gutter = request.lineNumbers
 		? String(Math.max(lines.length, 1)).length * CHAR_WIDTH + 16
 		: 0;
-	const contentWidth = Math.max(longest * CHAR_WIDTH, 180);
-	const headerHeight =
-		request.design === "terminal" || request.design === "alacritty"
+	const scene = request.scene;
+	const sceneOpts = scene ? sceneTextOptions(scene.id) : undefined;
+	const contentWidth = Math.max(longest * CHAR_WIDTH, scene ? 300 : 180);
+	const headerHeight = sceneOpts
+		? sceneOpts.headerHeight
+		: request.design === "terminal" || request.design === "alacritty"
 			? 36
 			: request.design === "kitty"
 				? 32
@@ -125,8 +129,10 @@ const draw = (request: ImageRequest, lines: readonly DrawnLine[]) => {
 						: request.design === "rust"
 							? 40
 							: HEADER_HEIGHT;
+	const extraBottom = sceneOpts?.extraBottom ?? 0;
 	const windowWidth = INNER_PAD * 2 + gutter + contentWidth;
-	const windowHeight = headerHeight + INNER_PAD + Math.max(lines.length, 1) * LINE_HEIGHT + 8;
+	const windowHeight =
+		headerHeight + INNER_PAD + Math.max(lines.length, 1) * LINE_HEIGHT + 8 + extraBottom;
 	const width = Math.ceil(windowWidth + request.padding * 2);
 	const height = Math.ceil(windowHeight + request.padding * 2);
 	const pixels = width * request.scale * height * request.scale;
@@ -137,38 +143,83 @@ const draw = (request: ImageRequest, lines: readonly DrawnLine[]) => {
 	}
 	const windowFill = request.darkMode ? "#161616" : "#F7F7F8";
 	const titleColor = request.darkMode ? "#A1A1AA" : "#3F3F46";
-	const highlight = request.darkMode ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)";
+	const highlightBg = request.darkMode ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)";
 	const originX = request.padding;
 	const originY = request.padding;
 	const label =
 		request.title.length > 0
 			? request.title
-			: request.design === "terminal" || request.design === "kitty" || request.design === "wezterm"
-				? "zsh"
-				: request.design === "ghostty"
-					? "ghostty"
-					: request.design === "alacritty"
-						? "Alacritty"
-						: request.design === "rust"
-							? "main.rs"
-							: "Untitled";
+			: scene
+				? "render.ts"
+				: request.design === "terminal" ||
+					  request.design === "kitty" ||
+					  request.design === "wezterm"
+					? "zsh"
+					: request.design === "ghostty"
+						? "ghostty"
+						: request.design === "alacritty"
+							? "Alacritty"
+							: request.design === "rust"
+								? "main.rs"
+								: "Untitled";
+	const hasFocus = request.highlightedLines.size > 0;
+	const focusAccent = sceneOpts?.focusAccent ?? palette.keyword;
+	const monoColor = sceneOpts?.monoColor;
+	const textFilter = sceneOpts?.textFilter;
 	const textNodes = lines.map((line, index) => {
 		const y = originY + headerHeight + INNER_PAD + index * LINE_HEIGHT;
 		const x = originX + INNER_PAD + gutter;
+		const dimmed = hasFocus && !line.highlighted;
 		const background = line.highlighted
-			? `<rect x="${originX + 8}" y="${y - FONT_SIZE}" width="${windowWidth - 16}" height="${LINE_HEIGHT}" fill="${highlight}"/>`
+			? scene
+				? `<rect x="${originX}" y="${y - FONT_SIZE}" width="${windowWidth}" height="${LINE_HEIGHT}" fill="${focusAccent}" fill-opacity="0.11"/><rect x="${originX}" y="${y - FONT_SIZE}" width="3" height="${LINE_HEIGHT}" fill="${focusAccent}"/>`
+				: `<rect x="${originX + 8}" y="${y - FONT_SIZE}" width="${windowWidth - 16}" height="${LINE_HEIGHT}" fill="${highlightBg}"/>`
 			: "";
 		const numbers = request.lineNumbers
-			? `<text x="${originX + INNER_PAD}" y="${y}" fill="${palette.comment}" font-size="${FONT_SIZE}">${index + 1}</text>`
+			? `<text x="${originX + INNER_PAD}" y="${y}" fill="${monoColor ?? palette.comment}" opacity="${dimmed ? 0.3 : 0.65}" font-size="${FONT_SIZE}">${index + 1}</text>`
 			: "";
 		const spans = line.tokens
-			.map(
-				(token) =>
-					`<tspan fill="${colorFor(token.kind, palette)}">${escapeXml(token.text)}</tspan>`,
-			)
+			.map((token) => {
+				const fill = monoColor
+					? token.kind === "comment"
+						? "#666666"
+						: monoColor
+					: colorFor(token.kind, palette);
+				const weight = monoColor && token.kind === "keyword" ? ' font-weight="700"' : "";
+				return `<tspan fill="${fill}"${weight}>${escapeXml(token.text)}</tspan>`;
+			})
 			.join("");
-		return `${background}${numbers}<text x="${x}" y="${y}" fill="${palette.foreground}" font-size="${FONT_SIZE}" xml:space="preserve">${spans}</text>`;
+		const filterAttr = textFilter ? ` filter="${textFilter}"` : "";
+		const opacityAttr = dimmed ? ' opacity="0.36"' : "";
+		return `${background}${numbers}<text x="${x}" y="${y}" fill="${monoColor ?? palette.foreground}"${opacityAttr} font-size="${FONT_SIZE}" xml:space="preserve"${filterAttr}>${spans}</text>`;
 	});
+	if (scene) {
+		const sorted = [...request.highlightedLines].sort((a, b) => a - b);
+		const focusLabel =
+			sorted.length === 0
+				? ""
+				: sorted.length === 1
+					? `LINE ${sorted[0]} FOCUS`
+					: `LINES ${sorted[0]}–${sorted[sorted.length - 1]} FOCUS`;
+		const svg = renderSceneSvg({
+			scene: scene.id,
+			width,
+			height,
+			cardX: originX,
+			cardY: originY,
+			cardW: windowWidth,
+			cardH: windowHeight,
+			headerH: headerHeight,
+			label,
+			language: request.language,
+			lineCount: lines.length,
+			byteCount: new TextEncoder().encode(request.code).length,
+			codeSvg: textNodes.join(""),
+			background: request.background,
+			focusLabel,
+		});
+		return { svg, width, height };
+	}
 	const radius =
 		request.design === "terminal" || request.design === "wezterm"
 			? 8
@@ -284,6 +335,7 @@ export const renderImage = Effect.fn("renderImage")(function* (request: ImageReq
 		width: png.width,
 		height: png.height,
 		theme: request.theme.id,
+		scene: request.scene?.id,
 		design: request.design,
 		scale: request.scale,
 	};

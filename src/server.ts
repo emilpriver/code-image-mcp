@@ -5,6 +5,7 @@ import {
 	asMcpSchema,
 	decodeImageRequest,
 	GenerateImageInput,
+	SCENES,
 	settings,
 	THEMES,
 	type InvalidImageRequest,
@@ -38,9 +39,19 @@ export const createServer = () => {
 		{
 			title: "List themes",
 			description:
-				"List the code image themes, including gradient backgrounds and light and dark syntax colors.",
+				"List the 30 color themes, including gradient backgrounds and light and dark syntax colors.",
 		},
 		async () => text(THEMES),
+	);
+
+	server.registerTool(
+		"list_scenes",
+		{
+			title: "List scenes",
+			description:
+				"List the 20 procedural SVG scenes (aurora, pcb, blueprint, crt, riso, topo, film, bauhaus, outrun, iso, receipt, titanium, notebook, cosmos, hud, silk, carbon, system6, terrazzo, prism) with their default themes and descriptions.",
+		},
+		async () => text(SCENES),
 	);
 
 	server.registerTool(
@@ -48,7 +59,7 @@ export const createServer = () => {
 		{
 			title: "List settings",
 			description:
-				"List the languages, designs, padding, export scale, defaults, and size limits accepted by generate_image.",
+				"List the languages, designs, scenes, padding, export scale, defaults, and size limits accepted by generate_image.",
 		},
 		async () => text(settings),
 	);
@@ -58,7 +69,7 @@ export const createServer = () => {
 		{
 			title: "Generate code image",
 			description:
-				"Render source code as a PNG. Choose a theme and a design: ghostty, kitty, wezterm, alacritty, editor, terminal, or rust. Ghostty is the default. Use list_themes and list_settings for the allowed values. The image comes back as an image content block.",
+				"Render source code as a PNG. Optionally pass a procedural scene (aurora, pcb, blueprint, crt, riso, topo, film, bauhaus, outrun, iso, receipt, titanium, notebook, cosmos, hud, silk, carbon, system6, terrazzo, prism) for rich SVG backdrops and card materials, or combine a color theme with a design (ghostty, kitty, wezterm, alacritty, editor, terminal, rust). Use list_scenes, list_themes, and list_settings for all values.",
 			inputSchema: asMcpSchema(GenerateImageInput),
 		},
 		async (input) =>
@@ -66,12 +77,15 @@ export const createServer = () => {
 				Effect.gen(function* () {
 					const request = yield* decodeImageRequest(input);
 					const image = yield* renderImage(request);
+					const label = image.scene
+						? `scene:${image.scene} ${image.theme}`
+						: `${image.design} ${image.theme}`;
 					return {
 						content: [
 							{ type: "image" as const, data: image.base64, mimeType: "image/png" as const },
 							{
 								type: "text" as const,
-								text: `${image.design} ${image.theme} ${image.width}x${image.height} at ${image.scale}x`,
+								text: `${label} ${image.width}x${image.height} at ${image.scale}x`,
 							},
 						],
 					};

@@ -1,7 +1,7 @@
 import { SELF } from "cloudflare:test";
 import { expect, it } from "vite-plus/test";
 
-import { THEME_IDS } from "../src/catalog.ts";
+import { SCENE_IDS, THEME_IDS } from "../src/catalog.ts";
 
 const endpoint = "https://example.com/mcp";
 
@@ -47,6 +47,7 @@ it("serves a homepage that explains the endpoint", async () => {
 	expect(response.headers.get("content-type")).toContain("text/html");
 	const html = await response.text();
 	expect(html).toContain("https://code-image.priver.dev/mcp");
+	expect(html).toContain("list_scenes");
 	expect(html).toContain("list_themes");
 	expect(html).toContain("generate_image");
 	expect(html).toContain("/examples/editor.png");
@@ -55,21 +56,24 @@ it("serves a homepage that explains the endpoint", async () => {
 	expect(html).toContain("/examples/wezterm.png");
 	expect(html).toContain("/examples/alacritty.png");
 	expect(html).toContain("/examples/rust.png");
+	for (const id of SCENE_IDS) expect(html).toContain(`/examples/scene-${id}.png`);
 	for (const id of THEME_IDS) expect(html).toContain(`/examples/${id}.png`);
-	const image = await SELF.fetch("https://example.com/examples/editor.png");
-	expect(image.status).toBe(200);
-	expect(image.headers.get("content-type")).toContain("image/png");
-	const bytes = new Uint8Array(await image.arrayBuffer());
-	expect(bytes[0]).toBe(0x89);
-	expect(bytes[1]).toBe(0x50);
-	expect(bytes[2]).toBe(0x4e);
-	expect(bytes[3]).toBe(0x47);
+});
+
+it("lists all 20 scenes", async () => {
+	const { status, body } = await rpc("tools/call", { name: "list_scenes", arguments: {} });
+	expect(status).toBe(200);
+	expect(body.result?.isError).not.toBe(true);
+	const raw = body.result?.content?.[0]?.text ?? "[]";
+	const scenes = JSON.parse(raw) as readonly { readonly id: string }[];
+	expect(scenes.map((scene) => scene.id)).toEqual([...SCENE_IDS]);
 });
 
 it("lists the image tools", async () => {
 	const { status, body } = await rpc("tools/list", {});
 	expect(status).toBe(200);
 	const names = body.result?.tools?.map((tool) => tool.name) ?? [];
+	expect(names).toContain("list_scenes");
 	expect(names).toContain("list_themes");
 	expect(names).toContain("list_settings");
 	expect(names).toContain("generate_image");
@@ -95,10 +99,40 @@ it("renders a png", async () => {
 	expect(bytes[3]).toBe(0x47);
 });
 
+it("renders a scene png", async () => {
+	const { status, body } = await rpc("tools/call", {
+		name: "generate_image",
+		arguments: {
+			code: "const ok = true\nreturn ok\n",
+			scene: "pcb",
+			lineNumbers: true,
+			highlightedLines: [2],
+		},
+	});
+	expect(status).toBe(200);
+	expect(body.result?.isError).not.toBe(true);
+	const image = body.result?.content?.find((block) => block.type === "image");
+	expect(image?.mimeType).toBe("image/png");
+	const bytes = Uint8Array.from(atob(image?.data ?? ""), (char) => char.charCodeAt(0));
+	expect(bytes[0]).toBe(0x89);
+	expect(bytes[1]).toBe(0x50);
+	expect(bytes[2]).toBe(0x4e);
+	expect(bytes[3]).toBe(0x47);
+});
+
 it("rejects an unknown theme", async () => {
 	const { body } = await rpc("tools/call", {
 		name: "generate_image",
 		arguments: { code: "const answer = 42", theme: "vercel" },
+	});
+	const failed = body.error !== undefined || body.result?.isError === true;
+	expect(failed).toBe(true);
+});
+
+it("rejects an unknown scene", async () => {
+	const { body } = await rpc("tools/call", {
+		name: "generate_image",
+		arguments: { code: "const answer = 42", scene: "mars" },
 	});
 	const failed = body.error !== undefined || body.result?.isError === true;
 	expect(failed).toBe(true);

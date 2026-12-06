@@ -1,7 +1,14 @@
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { Effect } from "effect";
-import { decodeImageRequest, THEME_IDS } from "../src/catalog.ts";
+import { decodeImageRequest, SCENES, THEME_IDS } from "../src/catalog.ts";
 import { renderImage } from "../src/render.ts";
+
+const sceneSample = `export async function renderFrame(src: string, seed = 42) {
+  const tokens = tokenize(src, "typescript")
+  const canvas = createSurface({ width: 720, grain: 0.06 })
+  // deterministic procedural backdrop
+  return rasterize(canvas, tokens, { scale: 2, seed })
+}`;
 
 const shots = [
 	{
@@ -84,6 +91,16 @@ pnpm test
 }
 `,
 	},
+	...SCENES.map((scene) => ({
+		file: `scene-${scene.id}.png`,
+		scene: scene.id,
+		language: "typescript",
+		title: "render.ts",
+		padding: 64,
+		lineNumbers: true,
+		highlightedLines: scene.id === "topo" ? [3, 4] : undefined,
+		code: sceneSample,
+	})),
 	...THEME_IDS.map((theme) => ({
 		file: `${theme}.png`,
 		theme,
@@ -107,12 +124,15 @@ for (const shot of shots) {
 		Effect.gen(function* () {
 			const request = yield* decodeImageRequest({
 				code: shot.code,
+				scene: shot.scene,
 				theme: shot.theme,
 				design: shot.design,
 				language: shot.language,
 				title: shot.title,
 				padding: shot.padding,
-				darkMode: true,
+				lineNumbers: shot.lineNumbers,
+				highlightedLines: shot.highlightedLines,
+				darkMode: shot.scene ? undefined : true,
 				background: true,
 				scale: 2,
 			});
@@ -122,11 +142,3 @@ for (const shot of shots) {
 	await writeFile(new URL(`../public/examples/${shot.file}`, import.meta.url), image.png);
 	console.log(`${shot.file} ${image.width}x${image.height}`);
 }
-
-const directory = new URL("../public/examples/", import.meta.url);
-const names = (await readdir(directory)).filter((name) => name.endsWith(".png")).sort();
-const embedded = {};
-for (const name of names) {
-	embedded[name] = (await readFile(new URL(name, directory))).toString("base64");
-}
-await writeFile(new URL("../src/example-images.json", import.meta.url), JSON.stringify(embedded));

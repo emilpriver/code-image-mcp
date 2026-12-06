@@ -43,6 +43,29 @@ export const DESIGN_IDS = [
 	"rust",
 ] as const;
 
+export const SCENE_IDS = [
+	"aurora",
+	"pcb",
+	"blueprint",
+	"crt",
+	"riso",
+	"topo",
+	"film",
+	"bauhaus",
+	"outrun",
+	"iso",
+	"receipt",
+	"titanium",
+	"notebook",
+	"cosmos",
+	"hud",
+	"silk",
+	"carbon",
+	"system6",
+	"terrazzo",
+	"prism",
+] as const;
+
 export const LANGUAGE_IDS = [
 	"typescript",
 	"javascript",
@@ -67,9 +90,20 @@ export const MAX_PIXELS = 4_000_000;
 
 export type ThemeId = (typeof THEME_IDS)[number];
 export type DesignId = (typeof DESIGN_IDS)[number];
+export type SceneId = (typeof SCENE_IDS)[number];
+export type SceneCategory = "hardware" | "print" | "atmospheric" | "retro";
 export type LanguageId = (typeof LANGUAGE_IDS)[number];
 export type Padding = (typeof PADDING_OPTIONS)[number];
 export type Scale = (typeof SCALE_OPTIONS)[number];
+
+export type Scene = {
+	readonly id: SceneId;
+	readonly name: string;
+	readonly category: SceneCategory;
+	readonly defaultTheme: ThemeId;
+	readonly defaultDarkMode: boolean;
+	readonly description: string;
+};
 
 export type Palette = {
 	readonly foreground: string;
@@ -1070,17 +1104,186 @@ export const settings = {
 		maxLines: MAX_LINES,
 		maxPixels: MAX_PIXELS,
 	},
+	scenes: SCENE_IDS,
 };
+
+export const SCENES: readonly Scene[] = [
+	{
+		id: "aurora",
+		name: "Aurora Mesh + Glass",
+		category: "atmospheric",
+		defaultTheme: "rf",
+		defaultDarkMode: true,
+		description: "Multi-orb radial mesh, film grain, frosted glass card, specular rim.",
+	},
+	{
+		id: "pcb",
+		name: "PCB Solder Mask",
+		category: "hardware",
+		defaultTheme: "gpio",
+		defaultDarkMode: true,
+		description: "Emerald solder mask, 45° copper and gold traces, vias, mounting holes, IC card.",
+	},
+	{
+		id: "blueprint",
+		name: "Engineering Blueprint",
+		category: "hardware",
+		defaultTheme: "spi",
+		defaultDarkMode: true,
+		description:
+			"Cyanotype drafting grid, crop marks, live dimension lines, technical title block.",
+	},
+	{
+		id: "crt",
+		name: "CRT / Oscilloscope",
+		category: "hardware",
+		defaultTheme: "tty",
+		defaultDarkMode: true,
+		description: "Phosphor graticule, glowing sine and PWM waveforms, scanlines, green text bloom.",
+	},
+	{
+		id: "riso",
+		name: "Risograph Brutalist",
+		category: "print",
+		defaultTheme: "tx",
+		defaultDarkMode: false,
+		description:
+			"140gsm cream paper, vermilion and cobalt halftone dots, bold ink border, hard shadow.",
+	},
+	{
+		id: "topo",
+		name: "Topographic Contours",
+		category: "atmospheric",
+		defaultTheme: "tx",
+		defaultDarkMode: true,
+		description: "Procedural elevation contours, warm obsidian card, gold rim light.",
+	},
+	{
+		id: "film",
+		name: "35mm Slide Film",
+		category: "print",
+		defaultTheme: "dram",
+		defaultDarkMode: true,
+		description:
+			"Darkroom film strip with sprocket perforations, amber rebate markings, halation glow.",
+	},
+	{
+		id: "bauhaus",
+		name: "Swiss Bauhaus Grid",
+		category: "retro",
+		defaultTheme: "spi",
+		defaultDarkMode: false,
+		description: "Primary geometric color blocks, hairline Swiss grid, sharp editorial frame.",
+	},
+	{
+		id: "outrun",
+		name: "Synthwave Horizon",
+		category: "retro",
+		defaultTheme: "nmi",
+		defaultDarkMode: true,
+		description: "Sliced neon sunset, vanishing perspective grid, cyan-to-pink glowing rim.",
+	},
+	{
+		id: "iso",
+		name: "Isometric Lattice",
+		category: "retro",
+		defaultTheme: "uart",
+		defaultDarkMode: true,
+		description: "Architectural 3-tone isometric cube tessellation with cyan edge highlights.",
+	},
+	{
+		id: "receipt",
+		name: "Thermal POS Receipt",
+		category: "print",
+		defaultTheme: "bus",
+		defaultDarkMode: false,
+		description: "Serrated zigzag paper tear, dashed dividers, barcode, monochrome ink.",
+	},
+	{
+		id: "titanium",
+		name: "Brushed Titanium",
+		category: "hardware",
+		defaultTheme: "bus",
+		defaultDarkMode: true,
+		description: "Anodized brushed aluminum grain, corner screws, orange LED, recessed OLED.",
+	},
+	{
+		id: "notebook",
+		name: "Notebook & Margin",
+		category: "print",
+		defaultTheme: "dram",
+		defaultDarkMode: false,
+		description: "Ruled warm cream paper, red vertical margin rule, typographic listing.",
+	},
+	{
+		id: "cosmos",
+		name: "Celestial Star Chart",
+		category: "atmospheric",
+		defaultTheme: "gnd",
+		defaultDarkMode: true,
+		description: "Observatory navy, azimuth rings, dashed constellations, glowing stars.",
+	},
+	{
+		id: "hud",
+		name: "Tactical Cyber HUD",
+		category: "hardware",
+		defaultTheme: "bias",
+		defaultDarkMode: true,
+		description: "Hazard stripes, tactical corner brackets, RGB glitch offset, chamfered frame.",
+	},
+	{
+		id: "silk",
+		name: "Liquid Silk Waves",
+		category: "atmospheric",
+		defaultTheme: "rst",
+		defaultDarkMode: true,
+		description: "Flowing translucent gradient ribbons across a deep plum-coral canvas.",
+	},
+	{
+		id: "carbon",
+		name: "Carbon Fiber Weave",
+		category: "hardware",
+		defaultTheme: "irq",
+		defaultDarkMode: true,
+		description: "Diagonal twill carbon weave pattern, studio specular sweep, motorsport stripe.",
+	},
+	{
+		id: "system6",
+		name: "Classic Mac 1984",
+		category: "retro",
+		defaultTheme: "bus",
+		defaultDarkMode: false,
+		description: "1-bit stipple dither, System 6 menu bar, striped window title, monochrome ink.",
+	},
+	{
+		id: "terrazzo",
+		name: "Terrazzo Stone",
+		category: "print",
+		defaultTheme: "gpio",
+		defaultDarkMode: true,
+		description: "Warm limestone grain with terracotta, ochre, and forest stone chips.",
+	},
+	{
+		id: "prism",
+		name: "Optical Laser Prism",
+		category: "atmospheric",
+		defaultTheme: "pll",
+		defaultDarkMode: true,
+		description: "Pitch-black optical bench with refracted white beam into glowing spectrum.",
+	},
+];
 
 const ThemeSchema = Schema.Literals(THEME_IDS);
 const LanguageSchema = Schema.Literals(LANGUAGE_IDS);
 const DesignSchema = Schema.Literals(DESIGN_IDS);
+const SceneSchema = Schema.Literals(SCENE_IDS);
 const PaddingSchema = Schema.Literals(PADDING_OPTIONS);
 const ScaleSchema = Schema.Literals(SCALE_OPTIONS);
 
 export const GenerateImageInput = Schema.Struct({
 	code: Schema.String,
 	theme: Schema.optional(ThemeSchema),
+	scene: Schema.optional(SceneSchema),
 	language: Schema.optional(LanguageSchema),
 	design: Schema.optional(DesignSchema),
 	darkMode: Schema.optional(Schema.Boolean),
@@ -1108,6 +1311,7 @@ export class RasterFailed extends Schema.TaggedError<RasterFailed>()("RasterFail
 export type ImageRequest = {
 	readonly code: string;
 	readonly theme: Theme;
+	readonly scene: Scene | undefined;
 	readonly language: LanguageId;
 	readonly design: DesignId;
 	readonly darkMode: boolean;
@@ -1131,7 +1335,14 @@ export const decodeImageRequest = Effect.fn("decodeImageRequest")(function* (inp
 			}),
 		);
 	}
-	const themeId = decoded.theme ?? settings.defaults.theme;
+	const scene =
+		decoded.scene === undefined ? undefined : SCENES.find((item) => item.id === decoded.scene);
+	if (decoded.scene !== undefined && !scene) {
+		return yield* Effect.fail(
+			new InvalidImageRequest({ reason: `Unknown scene ${decoded.scene}.` }),
+		);
+	}
+	const themeId = decoded.theme ?? scene?.defaultTheme ?? settings.defaults.theme;
 	const theme = THEMES.find((item) => item.id === themeId);
 	if (!theme) {
 		return yield* Effect.fail(new InvalidImageRequest({ reason: `Unknown theme ${themeId}.` }));
@@ -1141,9 +1352,10 @@ export const decodeImageRequest = Effect.fn("decodeImageRequest")(function* (inp
 	const request: ImageRequest = {
 		code,
 		theme,
+		scene,
 		language: decoded.language ?? settings.defaults.language,
 		design: decoded.design ?? settings.defaults.design,
-		darkMode: decoded.darkMode ?? settings.defaults.darkMode,
+		darkMode: decoded.darkMode ?? scene?.defaultDarkMode ?? settings.defaults.darkMode,
 		background: decoded.background ?? settings.defaults.background,
 		padding: decoded.padding ?? settings.defaults.padding,
 		lineNumbers: decoded.lineNumbers ?? settings.defaults.lineNumbers,

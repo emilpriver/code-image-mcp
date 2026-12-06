@@ -8,6 +8,9 @@ export default defineConfig({
 		compatibilityDate: "2026-11-16",
 		compatibilityFlags: ["nodejs_compat"],
 		entrypoint,
+		assets: {
+			notFoundHandling: "none",
+		},
 		domains: ["code-image.priver.dev"],
 	},
 });
