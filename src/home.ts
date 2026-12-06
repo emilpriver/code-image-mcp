@@ -56,6 +56,15 @@ const sceneDefaultsJson = JSON.stringify(
 	),
 );
 
+const fontFamiliesJson = JSON.stringify(
+	Object.fromEntries(FONT_IDS.map((id) => [id, FONT_SPECS[id].family])),
+);
+
+const fontFacesCss = FONT_IDS.map(
+	(id) =>
+		`@font-face{font-family:'${FONT_SPECS[id].family}';src:url('/fonts/${id}.ttf') format('truetype');font-display:swap;}`,
+).join("\n");
+
 const styleOptions = [
 	`<optgroup label="Scenes (${SCENES.length})">${SCENES.map((s) => `<option value="scene:${s.id}"${s.id === "aurora" ? " selected" : ""}>${escapeXml(s.name)} (${s.id})</option>`).join("")}</optgroup>`,
 	`<optgroup label="Gradient Themes (${THEMES.length})">${THEMES.map((t) => `<option value="theme:${t.id}">${escapeXml(t.name)} (${t.id})</option>`).join("")}</optgroup>`,
@@ -101,6 +110,7 @@ export const homepage = () => `<!doctype html>
 <meta name="description" content="Paste code, pick from 20 procedural scenes, 30 themes, and 10 fonts, and download PNGs directly — or connect the HTTP MCP at ${endpoint}.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111'/%3E%3Cpath d='M8 12h16M8 16h10M8 20h13' stroke='%23eee' stroke-width='1.5'/%3E%3C/svg%3E">
 <style>
+${fontFacesCss}
 :root {
   color-scheme: light dark;
   --bg: #fafafa;
@@ -178,13 +188,37 @@ nav a:hover { color: var(--ink); }
   justify-content: center;
   gap: 10px;
 }
-.stage img {
+.stage-canvas {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.stage-canvas img,
+.stage-canvas svg {
+  max-width: 100%;
   max-height: 520px;
   width: auto;
+  height: auto;
+  display: block;
   border-radius: 8px;
-  transition: opacity 0.14s ease;
+  transition: opacity 0.12s ease;
 }
-.stage.loading img { opacity: 0.58; }
+.stage.loading .stage-canvas { opacity: 0.72; }
+.style-row { display: flex; gap: 6px; align-items: stretch; }
+.style-row select { flex: 1; min-width: 0; }
+.icon-btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 13px;
+  padding: 0 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.icon-btn:hover { background: var(--surface-2); }
 .stage-meta {
   display: flex;
   flex-wrap: wrap;
@@ -408,10 +442,12 @@ footer a { font-family: var(--mono); }
 
 <section id="studio" class="studio">
   <div class="stage" id="stage">
-    <img id="previewImg" src="/examples/scene-aurora.png" alt="Live code image preview">
+    <div class="stage-canvas" id="previewCanvas">
+      <img id="previewImg" src="/examples/scene-aurora.png" alt="Live code image preview">
+    </div>
     <div class="stage-error" id="stageError"></div>
     <div class="stage-meta">
-      <span id="stageStatus">scene:aurora · JetBrains Mono</span>
+      <span id="stageStatus">live · scene:aurora · JetBrains Mono</span>
       <span id="stageDims">1520×680</span>
     </div>
   </div>
@@ -427,7 +463,11 @@ footer a { font-family: var(--mono); }
     <div class="controls">
       <div class="field wide">
         <label for="styleSelect">Theme / Scene</label>
-        <select id="styleSelect">${styleOptions}</select>
+        <div class="style-row">
+          <select id="styleSelect">${styleOptions}</select>
+          <button type="button" class="icon-btn" id="prevStyleBtn" title="Previous theme or scene">←</button>
+          <button type="button" class="icon-btn" id="nextStyleBtn" title="Next theme or scene">→</button>
+        </div>
       </div>
       <div class="field">
         <label for="fontSelect">Font</label>
@@ -598,13 +638,16 @@ footer a { font-family: var(--mono); }
 <script>
 (() => {
   const SCENE_DEFAULTS = ${sceneDefaultsJson};
+  const FONT_FAMILIES = ${fontFamiliesJson};
   const el = (id) => document.getElementById(id);
   const stage = el("stage");
-  const previewImg = el("previewImg");
+  const previewCanvas = el("previewCanvas");
   const stageError = el("stageError");
   const stageStatus = el("stageStatus");
   const stageDims = el("stageDims");
   const styleSelect = el("styleSelect");
+  const prevStyleBtn = el("prevStyleBtn");
+  const nextStyleBtn = el("nextStyleBtn");
   const fontSelect = el("fontSelect");
   const langSelect = el("langSelect");
   const designSelect = el("designSelect");
@@ -624,10 +667,10 @@ footer a { font-family: var(--mono); }
   const copyMcpBtn = el("copyMcpBtn");
   const shareBtn = el("shareBtn");
 
-  let abortCtrl = null;
   let timer = null;
-  let currentBlobUrl = null;
-  let lastBlob = null;
+  let inFlight = false;
+  let pendingRender = false;
+  let loadedFonts = new Set();
 
   const parseFocusLines = (raw) => {
     const out = [];
@@ -731,18 +774,33 @@ footer a { font-family: var(--mono); }
     }
   };
 
-  const requestPng = async (payload, download, signal) => {
-    const res = await fetch(download ? "/api/render?download=1" : "/api/render", {
+  const requestRender = async (payload, { format = "png", download = false } = {}) => {
+    const params = new URLSearchParams();
+    if (format === "svg") params.set("format", "svg");
+    if (download) params.set("download", "1");
+    const qs = params.toString();
+    const res = await fetch(qs ? "/api/render?" + qs : "/api/render", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(payload),
-      signal,
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({ error: "Render failed." }));
       throw new Error(err.error || "Render failed.");
     }
-    return { res, blob: await res.blob() };
+    return {
+      res,
+      body: format === "svg" ? await res.text() : await res.blob(),
+    };
+  };
+
+  const ensureFontLoaded = async (fontId) => {
+    const family = FONT_FAMILIES[fontId];
+    if (!family || loadedFonts.has(fontId) || !document.fonts) return;
+    try {
+      await document.fonts.load('16px "' + family + '"');
+      loadedFonts.add(fontId);
+    } catch {}
   };
 
   const applyStyleDefaults = () => {
@@ -754,54 +812,83 @@ footer a { font-family: var(--mono); }
   };
 
   const renderPreview = async () => {
+    if (inFlight) {
+      pendingRender = true;
+      return;
+    }
+    inFlight = true;
+    pendingRender = false;
     syncFieldStates();
-    if (abortCtrl) abortCtrl.abort();
-    abortCtrl = new AbortController();
     stage.classList.add("loading");
     stageError.classList.remove("visible");
-    stageStatus.textContent = "rendering...";
     const payload = buildPayload(false);
+    const exportScale = Number(scaleSelect.value);
     try {
-      const { res, blob } = await requestPng(payload, false, abortCtrl.signal);
-      lastBlob = blob;
-      const nextUrl = URL.createObjectURL(blob);
-      previewImg.src = nextUrl;
-      if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
-      currentBlobUrl = nextUrl;
-      const w = res.headers.get("x-image-width");
-      const h = res.headers.get("x-image-height");
+      const [{ res, body: svg }] = await Promise.all([
+        requestRender(payload, { format: "svg" }),
+        ensureFontLoaded(payload.font),
+      ]);
+      previewCanvas.innerHTML = svg;
+      const w = Number(res.headers.get("x-image-width") || 0);
+      const h = Number(res.headers.get("x-image-height") || 0);
       const label = payload.scene ? "scene:" + payload.scene : payload.design + " · " + payload.theme;
-      stageStatus.textContent = label + " · " + fontSelect.options[fontSelect.selectedIndex].text;
-      if (w && h) stageDims.textContent = w + "×" + h;
+      stageStatus.textContent = "live · " + label + " · " + fontSelect.options[fontSelect.selectedIndex].text;
+      if (w && h) {
+        const ew = Math.round((w / payload.scale) * exportScale);
+        const eh = Math.round((h / payload.scale) * exportScale);
+        stageDims.textContent = ew + "×" + eh + " (" + exportScale + "x export)";
+      }
       writeHash();
     } catch (err) {
-      if (err && err.name === "AbortError") return;
       stageError.textContent = err instanceof Error ? err.message : "Could not reach /api/render.";
       stageError.classList.add("visible");
       stageStatus.textContent = "error";
     } finally {
+      inFlight = false;
       stage.classList.remove("loading");
+      if (pendingRender) renderPreview();
     }
   };
 
-  const scheduleRender = (delay = 180) => {
+  const scheduleRender = (delay = 0) => {
     clearTimeout(timer);
-    timer = setTimeout(renderPreview, delay);
+    if (delay <= 0) {
+      renderPreview();
+    } else {
+      timer = setTimeout(renderPreview, delay);
+    }
   };
+
+  const stepStyle = (delta) => {
+    const opts = Array.from(styleSelect.options);
+    const idx = opts.findIndex((o) => o.value === styleSelect.value);
+    const next = opts[(idx + delta + opts.length) % opts.length];
+    if (!next) return;
+    styleSelect.value = next.value;
+    applyStyleDefaults();
+    scheduleRender(0);
+  };
+
+  prevStyleBtn.addEventListener("click", () => stepStyle(-1));
+  nextStyleBtn.addEventListener("click", () => stepStyle(1));
 
   styleSelect.addEventListener("change", () => {
     applyStyleDefaults();
-    scheduleRender(30);
+    scheduleRender(0);
+  });
+  styleSelect.addEventListener("input", () => {
+    applyStyleDefaults();
+    scheduleRender(0);
   });
 
-  [fontSelect, langSelect, designSelect, paletteSelect, paddingSelect, darkModeToggle, bgToggle, lineNumbersToggle].forEach((node) => {
-    node.addEventListener("change", () => scheduleRender(30));
+  [fontSelect, langSelect, designSelect, paletteSelect, paddingSelect, scaleSelect, darkModeToggle, bgToggle, lineNumbersToggle].forEach((node) => {
+    node.addEventListener("change", () => scheduleRender(0));
+    node.addEventListener("input", () => scheduleRender(0));
   });
   [titleInput, focusInput].forEach((node) => {
-    node.addEventListener("input", () => scheduleRender(220));
+    node.addEventListener("input", () => scheduleRender(60));
   });
-  scaleSelect.addEventListener("change", writeHash);
-  codeInput.addEventListener("input", () => scheduleRender(220));
+  codeInput.addEventListener("input", () => scheduleRender(60));
   codeInput.addEventListener("keydown", (e) => {
     if (e.key === "Tab") {
       e.preventDefault();
@@ -809,7 +896,7 @@ footer a { font-family: var(--mono); }
       const end = codeInput.selectionEnd;
       codeInput.value = codeInput.value.slice(0, start) + "  " + codeInput.value.slice(end);
       codeInput.selectionStart = codeInput.selectionEnd = start + 2;
-      scheduleRender(220);
+      scheduleRender(40);
     }
   });
 
@@ -822,9 +909,9 @@ footer a { font-family: var(--mono); }
   downloadBtn.addEventListener("click", async () => {
     downloadBtn.disabled = true;
     const prev = downloadBtn.textContent;
-    downloadBtn.textContent = "Rendering " + scaleSelect.value + "x...";
+    downloadBtn.textContent = "Rendering " + scaleSelect.value + "x PNG...";
     try {
-      const { res, blob } = await requestPng(buildPayload(true), true);
+      const { res, body: blob } = await requestRender(buildPayload(true), { format: "png", download: true });
       const cd = res.headers.get("content-disposition") || "";
       const match = cd.match(/filename="([^"]+)"/);
       const a = document.createElement("a");
@@ -845,15 +932,15 @@ footer a { font-family: var(--mono); }
   });
 
   copyImgBtn.addEventListener("click", async () => {
+    copyImgBtn.disabled = true;
     try {
-      const blob =
-        lastBlob && Number(scaleSelect.value) === 2
-          ? lastBlob
-          : (await requestPng(buildPayload(true), false)).blob;
+      const { body: blob } = await requestRender(buildPayload(true), { format: "png" });
       await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
       flash(copyImgBtn, "Copied PNG");
     } catch {
       flash(copyImgBtn, "Use Download");
+    } finally {
+      copyImgBtn.disabled = false;
     }
   });
 
@@ -873,7 +960,7 @@ footer a { font-family: var(--mono); }
     fig.addEventListener("click", () => {
       styleSelect.value = fig.dataset.pickStyle;
       applyStyleDefaults();
-      scheduleRender(10);
+      scheduleRender(0);
       stage.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   });
@@ -882,7 +969,7 @@ footer a { font-family: var(--mono); }
     fig.addEventListener("click", () => {
       if (styleSelect.value.startsWith("scene:")) styleSelect.value = "theme:tty";
       designSelect.value = fig.dataset.pickDesign;
-      scheduleRender(10);
+      scheduleRender(0);
       stage.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   });
@@ -896,8 +983,9 @@ footer a { font-family: var(--mono); }
     });
   });
 
+  readHash();
   syncFieldStates();
-  if (readHash()) renderPreview();
+  renderPreview();
 })();
 </script>
 </body>

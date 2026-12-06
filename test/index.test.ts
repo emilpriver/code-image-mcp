@@ -149,6 +149,30 @@ it("renders a png via POST /api/render with download headers and custom font", a
 	expect(bytes[3]).toBe(0x47);
 });
 
+it("renders an svg via POST /api/render?format=svg and serves bundled fonts", async () => {
+	const response = await SELF.fetch("https://example.com/api/render?format=svg", {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({
+			code: "const live = true\n",
+			scene: "aurora",
+			font: "geist",
+			scale: 2,
+		}),
+	});
+	expect(response.status).toBe(200);
+	expect(response.headers.get("content-type")).toContain("image/svg+xml");
+	const svg = await response.text();
+	expect(svg).toContain("<svg");
+	expect(svg).toContain("Geist Mono");
+	expect(svg).toContain("live");
+
+	const fontRes = await SELF.fetch("https://example.com/fonts/geist.ttf");
+	expect(fontRes.status).toBe(200);
+	expect(fontRes.headers.get("content-type")).toBe("font/ttf");
+	expect((await fontRes.arrayBuffer()).byteLength).toBeGreaterThan(10_000);
+});
+
 it("returns 400 from POST /api/render on invalid input", async () => {
 	const response = await SELF.fetch("https://example.com/api/render", {
 		method: "POST",

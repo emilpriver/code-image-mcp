@@ -206,7 +206,7 @@ const draw = (request: ImageRequest, lines: readonly DrawnLine[]) => {
 				: sorted.length === 1
 					? `LINE ${sorted[0]} FOCUS`
 					: `LINES ${sorted[0]}–${sorted[sorted.length - 1]} FOCUS`;
-		const svg = renderSceneSvg({
+		const rawSvg = renderSceneSvg({
 			scene: scene.id,
 			width,
 			height,
@@ -223,6 +223,7 @@ const draw = (request: ImageRequest, lines: readonly DrawnLine[]) => {
 			background: request.background,
 			focusLabel,
 		});
+		const svg = rawSvg.replace("<svg ", `<svg font-family="'${fontSpec.family}', monospace" `);
 		return { svg, width, height };
 	}
 	const radius =
@@ -287,9 +288,34 @@ const draw = (request: ImageRequest, lines: readonly DrawnLine[]) => {
 		}
 		return `<rect x="${originX}" y="${originY}" width="${windowWidth}" height="${windowHeight}" fill="${windowFill}"/>${windowLights(originX + 22, originY + 22, 6, 20)}<text x="${originX + 84}" y="${originY + 27}" fill="${titleColor}" font-size="13">${escapeXml(label)}</text>`;
 	})();
-	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs>${gradient}<clipPath id="card"><rect x="${originX}" y="${originY}" width="${windowWidth}" height="${windowHeight}" rx="${radius}"/></clipPath></defs>${backdrop}<g clip-path="url(#card)">${chrome}${textNodes.join("")}</g></svg>`;
+	const svg = `<svg font-family="'${fontSpec.family}', monospace" xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs>${gradient}<clipPath id="card"><rect x="${originX}" y="${originY}" width="${windowWidth}" height="${windowHeight}" rx="${radius}"/></clipPath></defs>${backdrop}<g clip-path="url(#card)">${chrome}${textNodes.join("")}</g></svg>`;
 	return { svg, width, height };
 };
+
+export const renderSvg = Effect.fn("renderSvg")(function* (request: ImageRequest) {
+	const lines = layout(request);
+	if (lines instanceof InvalidImageRequest) return yield* Effect.fail(lines);
+	const drawn = draw(request, lines);
+	if (drawn instanceof InvalidImageRequest) return yield* Effect.fail(drawn);
+	return {
+		svg: drawn.svg,
+		width: drawn.width,
+		height: drawn.height,
+		scaledWidth: drawn.width * request.scale,
+		scaledHeight: drawn.height * request.scale,
+		theme: request.theme.id,
+		scene: request.scene?.id,
+		font: request.font,
+		design: request.design,
+		scale: request.scale,
+	};
+});
+
+export const generateSvg = Effect.fn("generateSvg")(function* (input: unknown) {
+	const request = yield* decodeImageRequest(input);
+	const rendered = yield* renderSvg(request);
+	return { request, rendered };
+});
 
 const toBase64 = (bytes: Uint8Array) => {
 	let binary = "";
@@ -301,10 +327,7 @@ const toBase64 = (bytes: Uint8Array) => {
 };
 
 export const renderImage = Effect.fn("renderImage")(function* (request: ImageRequest) {
-	const lines = layout(request);
-	if (lines instanceof InvalidImageRequest) return yield* Effect.fail(lines);
-	const drawn = draw(request, lines);
-	if (drawn instanceof InvalidImageRequest) return yield* Effect.fail(drawn);
+	const drawn = yield* renderSvg(request);
 	const fontSpec = FONT_SPECS[request.font];
 	const fontBuffer = loadFontBuffer(request.font);
 	const png = yield* Effect.tryPromise({
