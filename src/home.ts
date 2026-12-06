@@ -1,6 +1,7 @@
 import {
 	DESIGN_IDS,
 	FONT_IDS,
+	FONT_SIZE_OPTIONS,
 	LANGUAGE_IDS,
 	PADDING_OPTIONS,
 	SCENES,
@@ -72,6 +73,10 @@ const styleOptions = [
 
 const fontOptions = FONT_IDS.map(
 	(id) => `<option value="${id}">${escapeXml(FONT_SPECS[id].name)}</option>`,
+).join("");
+
+const fontSizeOptions = FONT_SIZE_OPTIONS.map(
+	(size) => `<option value="${size}"${size === 16 ? " selected" : ""}>${size}px</option>`,
 ).join("");
 
 const langOptions = LANGUAGE_IDS.map(
@@ -474,6 +479,10 @@ footer a { font-family: var(--mono); }
         <select id="fontSelect">${fontOptions}</select>
       </div>
       <div class="field">
+        <label for="fontSizeSelect">Font Size</label>
+        <select id="fontSizeSelect">${fontSizeOptions}</select>
+      </div>
+      <div class="field">
         <label for="langSelect">Language</label>
         <select id="langSelect">${langOptions}</select>
       </div>
@@ -497,7 +506,7 @@ footer a { font-family: var(--mono); }
           <option value="6">6x</option>
         </select>
       </div>
-      <div class="field wide">
+      <div class="field">
         <label for="titleInput">Window Title</label>
         <input id="titleInput" type="text" value="render.ts" maxlength="80" placeholder="render.ts">
       </div>
@@ -567,7 +576,7 @@ footer a { font-family: var(--mono); }
     </div>
     <div>
       <code>generate_image</code>
-      <p>Code in. <code>image/png</code> back. Optional <code>scene</code>, <code>theme</code>, <code>font</code>, <code>language</code>, <code>design</code>, <code>darkMode</code>, <code>background</code>, <code>padding</code>, <code>lineNumbers</code>, <code>title</code>, <code>scale</code>, <code>highlightedLines</code>.</p>
+      <p>Code in. <code>image/png</code> back. Optional <code>scene</code>, <code>theme</code>, <code>font</code>, <code>fontSize</code> (${settings.limits.minFontSize}–${settings.limits.maxFontSize}, default ${settings.defaults.fontSize}), <code>language</code>, <code>design</code>, <code>darkMode</code>, <code>background</code>, <code>padding</code>, <code>lineNumbers</code>, <code>title</code>, <code>scale</code>, <code>highlightedLines</code>.</p>
     </div>
     <div>
       <code>POST /api/render</code>
@@ -649,6 +658,7 @@ footer a { font-family: var(--mono); }
   const prevStyleBtn = el("prevStyleBtn");
   const nextStyleBtn = el("nextStyleBtn");
   const fontSelect = el("fontSelect");
+  const fontSizeSelect = el("fontSizeSelect");
   const langSelect = el("langSelect");
   const designSelect = el("designSelect");
   const designField = el("designField");
@@ -705,6 +715,7 @@ footer a { font-family: var(--mono); }
       code: codeInput.value || " ",
       language: langSelect.value,
       font: fontSelect.value,
+      fontSize: Number(fontSizeSelect.value),
       darkMode: darkModeToggle.checked,
       background: bgToggle.checked,
       padding: Number(paddingSelect.value),
@@ -729,6 +740,7 @@ footer a { font-family: var(--mono); }
       const state = {
         s: styleSelect.value,
         f: fontSelect.value,
+        fs: fontSizeSelect.value,
         l: langSelect.value,
         d: designSelect.value,
         p: paletteSelect.value,
@@ -757,6 +769,7 @@ footer a { font-family: var(--mono); }
       const state = JSON.parse(new TextDecoder().decode(bytes));
       if (state.s && styleSelect.querySelector('option[value="' + state.s + '"]')) styleSelect.value = state.s;
       if (state.f && fontSelect.querySelector('option[value="' + state.f + '"]')) fontSelect.value = state.f;
+      if (state.fs && fontSizeSelect.querySelector('option[value="' + state.fs + '"]')) fontSizeSelect.value = String(state.fs);
       if (state.l && langSelect.querySelector('option[value="' + state.l + '"]')) langSelect.value = state.l;
       if (state.d && designSelect.querySelector('option[value="' + state.d + '"]')) designSelect.value = state.d;
       if (typeof state.p === "string") paletteSelect.value = state.p;
@@ -832,7 +845,7 @@ footer a { font-family: var(--mono); }
       const w = Number(res.headers.get("x-image-width") || 0);
       const h = Number(res.headers.get("x-image-height") || 0);
       const label = payload.scene ? "scene:" + payload.scene : payload.design + " · " + payload.theme;
-      stageStatus.textContent = "live · " + label + " · " + fontSelect.options[fontSelect.selectedIndex].text;
+      stageStatus.textContent = "live · " + label + " · " + fontSelect.options[fontSelect.selectedIndex].text + " " + payload.fontSize + "px";
       if (w && h) {
         const ew = Math.round((w / payload.scale) * exportScale);
         const eh = Math.round((h / payload.scale) * exportScale);
@@ -881,7 +894,7 @@ footer a { font-family: var(--mono); }
     scheduleRender(0);
   });
 
-  [fontSelect, langSelect, designSelect, paletteSelect, paddingSelect, scaleSelect, darkModeToggle, bgToggle, lineNumbersToggle].forEach((node) => {
+  [fontSelect, fontSizeSelect, langSelect, designSelect, paletteSelect, paddingSelect, scaleSelect, darkModeToggle, bgToggle, lineNumbersToggle].forEach((node) => {
     node.addEventListener("change", () => scheduleRender(0));
     node.addEventListener("input", () => scheduleRender(0));
   });

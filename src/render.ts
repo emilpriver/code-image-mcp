@@ -10,11 +10,10 @@ import {
 	InvalidImageRequest,
 	RasterFailed,
 } from "./catalog.ts";
-import { FONT_SPECS, loadFontBuffer } from "./font.ts";
+import { loadFontBuffer, measureFont } from "./font.ts";
 import { highlight, type Token, type TokenKind } from "./highlight.ts";
 import { renderSceneSvg, sceneTextOptions } from "./scenes.ts";
 
-const LINE_HEIGHT = 24;
 const INNER_PAD = 20;
 const HEADER_HEIGHT = 44;
 
@@ -104,9 +103,13 @@ const layout = (request: ImageRequest) => {
 
 const draw = (request: ImageRequest, lines: readonly DrawnLine[]) => {
 	const palette = request.darkMode ? request.theme.syntax.dark : request.theme.syntax.light;
-	const fontSpec = FONT_SPECS[request.font];
-	const fontSize = fontSpec.fontSize;
-	const charWidth = fontSpec.charWidth;
+	const {
+		spec: fontSpec,
+		fontSize,
+		charWidth,
+		lineHeight,
+	} = measureFont(request.font, request.fontSize);
+	const topPad = Math.max(INNER_PAD, Math.round(request.fontSize * 1.25));
 	const longest = lines.reduce(
 		(max, line) =>
 			Math.max(
@@ -137,7 +140,7 @@ const draw = (request: ImageRequest, lines: readonly DrawnLine[]) => {
 	const extraBottom = sceneOpts?.extraBottom ?? 0;
 	const windowWidth = INNER_PAD * 2 + gutter + contentWidth;
 	const windowHeight =
-		headerHeight + INNER_PAD + Math.max(lines.length, 1) * LINE_HEIGHT + 8 + extraBottom;
+		headerHeight + topPad + Math.max(lines.length, 1) * lineHeight + 8 + extraBottom;
 	const width = Math.ceil(windowWidth + request.padding * 2);
 	const height = Math.ceil(windowHeight + request.padding * 2);
 	const pixels = width * request.scale * height * request.scale;
@@ -171,14 +174,15 @@ const draw = (request: ImageRequest, lines: readonly DrawnLine[]) => {
 	const focusAccent = sceneOpts?.focusAccent ?? palette.keyword;
 	const monoColor = sceneOpts?.monoColor;
 	const textFilter = sceneOpts?.textFilter;
+	const highlightTop = Math.round(request.fontSize * 0.95);
 	const textNodes = lines.map((line, index) => {
-		const y = originY + headerHeight + INNER_PAD + index * LINE_HEIGHT;
+		const y = originY + headerHeight + topPad + index * lineHeight;
 		const x = originX + INNER_PAD + gutter;
 		const dimmed = hasFocus && !line.highlighted;
 		const background = line.highlighted
 			? scene
-				? `<rect x="${originX}" y="${y - 16}" width="${windowWidth}" height="${LINE_HEIGHT}" fill="${focusAccent}" fill-opacity="0.11"/><rect x="${originX}" y="${y - 16}" width="3" height="${LINE_HEIGHT}" fill="${focusAccent}"/>`
-				: `<rect x="${originX + 8}" y="${y - 16}" width="${windowWidth - 16}" height="${LINE_HEIGHT}" fill="${highlightBg}"/>`
+				? `<rect x="${originX}" y="${y - highlightTop}" width="${windowWidth}" height="${lineHeight}" fill="${focusAccent}" fill-opacity="0.11"/><rect x="${originX}" y="${y - highlightTop}" width="3" height="${lineHeight}" fill="${focusAccent}"/>`
+				: `<rect x="${originX + 8}" y="${y - highlightTop}" width="${windowWidth - 16}" height="${lineHeight}" fill="${highlightBg}"/>`
 			: "";
 		const numbers = request.lineNumbers
 			? `<text x="${originX + INNER_PAD}" y="${y}" fill="${monoColor ?? palette.comment}" opacity="${dimmed ? 0.3 : 0.65}" font-size="${fontSize}">${index + 1}</text>`
@@ -306,6 +310,7 @@ export const renderSvg = Effect.fn("renderSvg")(function* (request: ImageRequest
 		theme: request.theme.id,
 		scene: request.scene?.id,
 		font: request.font,
+		fontSize: request.fontSize,
 		design: request.design,
 		scale: request.scale,
 	};
@@ -328,7 +333,7 @@ const toBase64 = (bytes: Uint8Array) => {
 
 export const renderImage = Effect.fn("renderImage")(function* (request: ImageRequest) {
 	const drawn = yield* renderSvg(request);
-	const fontSpec = FONT_SPECS[request.font];
+	const { spec: fontSpec } = measureFont(request.font, request.fontSize);
 	const fontBuffer = loadFontBuffer(request.font);
 	const png = yield* Effect.tryPromise({
 		try: async () => {
@@ -365,6 +370,7 @@ export const renderImage = Effect.fn("renderImage")(function* (request: ImageReq
 		theme: request.theme.id,
 		scene: request.scene?.id,
 		font: request.font,
+		fontSize: request.fontSize,
 		design: request.design,
 		scale: request.scale,
 	};

@@ -49,6 +49,7 @@ it("serves a homepage that explains the endpoint", async () => {
 	expect(html).toContain("https://code-image.priver.dev/mcp");
 	expect(html).toContain('id="styleSelect"');
 	expect(html).toContain('id="fontSelect"');
+	expect(html).toContain('id="fontSizeSelect"');
 	expect(html).toContain('id="downloadBtn"');
 	expect(html).toContain("/api/render");
 	expect(html).toContain("list_scenes");
@@ -171,6 +172,35 @@ it("renders an svg via POST /api/render?format=svg and serves bundled fonts", as
 	expect(fontRes.status).toBe(200);
 	expect(fontRes.headers.get("content-type")).toBe("font/ttf");
 	expect((await fontRes.arrayBuffer()).byteLength).toBeGreaterThan(10_000);
+});
+
+it("scales output dimensions with fontSize and rejects out-of-range fontSize", async () => {
+	const small = await SELF.fetch("https://example.com/api/render?format=svg", {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({ code: "const hello = 'world'\n", scene: "pcb", fontSize: 12 }),
+	});
+	const large = await SELF.fetch("https://example.com/api/render?format=svg", {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({ code: "const hello = 'world'\n", scene: "pcb", fontSize: 24 }),
+	});
+	expect(small.status).toBe(200);
+	expect(large.status).toBe(200);
+	expect(Number(large.headers.get("x-image-width"))).toBeGreaterThan(
+		Number(small.headers.get("x-image-width")),
+	);
+	expect(Number(large.headers.get("x-image-height"))).toBeGreaterThan(
+		Number(small.headers.get("x-image-height")),
+	);
+	expect(await large.text()).toContain('font-size="24"');
+
+	const bad = await SELF.fetch("https://example.com/api/render", {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({ code: "const x = 1", fontSize: 64 }),
+	});
+	expect(bad.status).toBe(400);
 });
 
 it("returns 400 from POST /api/render on invalid input", async () => {

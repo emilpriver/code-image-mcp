@@ -68,7 +68,7 @@ export const createServer = () => {
 		{
 			title: "Generate code image",
 			description:
-				"Render source code as a PNG. Optionally pass a procedural scene (aurora, pcb, blueprint, crt, riso, topo, film, bauhaus, outrun, iso, receipt, titanium, notebook, cosmos, hud, silk, carbon, system6, terrazzo, prism), a font (jetbrains, geist, plex, fira, source, space, martian, victor, sharetech, vt323), or combine a color theme with a design (ghostty, kitty, wezterm, alacritty, editor, terminal, rust). Use list_scenes, list_themes, and list_settings for all values.",
+				"Render source code as a PNG. Optionally pass a procedural scene (aurora, pcb, blueprint, crt, riso, topo, film, bauhaus, outrun, iso, receipt, titanium, notebook, cosmos, hud, silk, carbon, system6, terrazzo, prism), a font (jetbrains, geist, plex, fira, source, space, martian, victor, sharetech, vt323), fontSize (10-32, default 16), or combine a color theme with a design (ghostty, kitty, wezterm, alacritty, editor, terminal, rust). Use list_scenes, list_themes, and list_settings for all values.",
 			inputSchema: asMcpSchema(GenerateImageInput),
 		},
 		async (input) =>

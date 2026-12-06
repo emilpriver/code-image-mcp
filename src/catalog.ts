@@ -95,7 +95,10 @@ export const FONT_IDS = [
 
 export const PADDING_OPTIONS = [16, 32, 64, 128] as const;
 export const SCALE_OPTIONS = [1, 2, 4, 6] as const;
+export const FONT_SIZE_OPTIONS = [12, 14, 16, 18, 20, 24, 28, 32] as const;
 
+export const MIN_FONT_SIZE = 10;
+export const MAX_FONT_SIZE = 32;
 export const MAX_CHARACTERS = 8_000;
 export const MAX_COLUMNS = 96;
 export const MAX_LINES = 80;
@@ -1099,6 +1102,7 @@ export const THEMES: readonly Theme[] = [
 export const settings = {
 	padding: PADDING_OPTIONS,
 	scale: SCALE_OPTIONS,
+	fontSizes: FONT_SIZE_OPTIONS,
 	languages: LANGUAGE_IDS,
 	designs: DESIGN_IDS,
 	defaults: {
@@ -1106,6 +1110,7 @@ export const settings = {
 		language: "typescript" as const,
 		design: "ghostty" as const,
 		font: "jetbrains" as const,
+		fontSize: 16,
 		darkMode: true,
 		background: true,
 		padding: 64 as const,
@@ -1114,6 +1119,8 @@ export const settings = {
 		scale: 2 as const,
 	},
 	limits: {
+		minFontSize: MIN_FONT_SIZE,
+		maxFontSize: MAX_FONT_SIZE,
 		maxCharacters: MAX_CHARACTERS,
 		maxColumns: MAX_COLUMNS,
 		maxLines: MAX_LINES,
@@ -1302,6 +1309,7 @@ export const GenerateImageInput = Schema.Struct({
 	theme: Schema.optional(ThemeSchema),
 	scene: Schema.optional(SceneSchema),
 	font: Schema.optional(FontSchema),
+	fontSize: Schema.optional(Schema.Int),
 	language: Schema.optional(LanguageSchema),
 	design: Schema.optional(DesignSchema),
 	darkMode: Schema.optional(Schema.Boolean),
@@ -1331,6 +1339,7 @@ export type ImageRequest = {
 	readonly theme: Theme;
 	readonly scene: Scene | undefined;
 	readonly font: FontId;
+	readonly fontSize: number;
 	readonly language: LanguageId;
 	readonly design: DesignId;
 	readonly darkMode: boolean;
@@ -1366,6 +1375,14 @@ export const decodeImageRequest = Effect.fn("decodeImageRequest")(function* (inp
 	if (!theme) {
 		return yield* Effect.fail(new InvalidImageRequest({ reason: `Unknown theme ${themeId}.` }));
 	}
+	const fontSize = decoded.fontSize ?? settings.defaults.fontSize;
+	if (fontSize < MIN_FONT_SIZE || fontSize > MAX_FONT_SIZE) {
+		return yield* Effect.fail(
+			new InvalidImageRequest({
+				reason: `fontSize must be between ${MIN_FONT_SIZE} and ${MAX_FONT_SIZE}.`,
+			}),
+		);
+	}
 	const title = (decoded.title ?? settings.defaults.title).trim().slice(0, 80);
 	const highlightedLines = new Set((decoded.highlightedLines ?? []).filter((line) => line > 0));
 	const request: ImageRequest = {
@@ -1373,6 +1390,7 @@ export const decodeImageRequest = Effect.fn("decodeImageRequest")(function* (inp
 		theme,
 		scene,
 		font: decoded.font ?? settings.defaults.font,
+		fontSize,
 		language: decoded.language ?? settings.defaults.language,
 		design: decoded.design ?? settings.defaults.design,
 		darkMode: decoded.darkMode ?? scene?.defaultDarkMode ?? settings.defaults.darkMode,
