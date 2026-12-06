@@ -1,7 +1,7 @@
 import { SELF } from "cloudflare:test";
 import { expect, it } from "vite-plus/test";
 
-import { SCENE_IDS, THEME_IDS } from "../src/catalog.ts";
+import { FONT_IDS, SCENE_IDS, THEME_IDS } from "../src/catalog.ts";
 
 const endpoint = "https://example.com/mcp";
 
@@ -47,6 +47,10 @@ it("serves a homepage that explains the endpoint", async () => {
 	expect(response.headers.get("content-type")).toContain("text/html");
 	const html = await response.text();
 	expect(html).toContain("https://code-image.priver.dev/mcp");
+	expect(html).toContain('id="styleSelect"');
+	expect(html).toContain('id="fontSelect"');
+	expect(html).toContain('id="downloadBtn"');
+	expect(html).toContain("/api/render");
 	expect(html).toContain("list_scenes");
 	expect(html).toContain("list_themes");
 	expect(html).toContain("generate_image");
@@ -56,6 +60,7 @@ it("serves a homepage that explains the endpoint", async () => {
 	expect(html).toContain("/examples/wezterm.png");
 	expect(html).toContain("/examples/alacritty.png");
 	expect(html).toContain("/examples/rust.png");
+	for (const id of FONT_IDS) expect(html).toContain(`value="${id}"`);
 	for (const id of SCENE_IDS) expect(html).toContain(`/examples/scene-${id}.png`);
 	for (const id of THEME_IDS) expect(html).toContain(`/examples/${id}.png`);
 });
@@ -105,6 +110,7 @@ it("renders a scene png", async () => {
 		arguments: {
 			code: "const ok = true\nreturn ok\n",
 			scene: "pcb",
+			font: "geist",
 			lineNumbers: true,
 			highlightedLines: [2],
 		},
@@ -118,6 +124,40 @@ it("renders a scene png", async () => {
 	expect(bytes[1]).toBe(0x50);
 	expect(bytes[2]).toBe(0x4e);
 	expect(bytes[3]).toBe(0x47);
+});
+
+it("renders a png via POST /api/render with download headers and custom font", async () => {
+	const response = await SELF.fetch("https://example.com/api/render?download=1", {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({
+			code: "const ok = true\n",
+			scene: "crt",
+			font: "vt323",
+			title: "demo.ts",
+			scale: 1,
+		}),
+	});
+	expect(response.status).toBe(200);
+	expect(response.headers.get("content-type")).toBe("image/png");
+	expect(response.headers.get("content-disposition")).toBe('attachment; filename="demo.png"');
+	expect(Number(response.headers.get("x-image-width"))).toBeGreaterThan(0);
+	const bytes = new Uint8Array(await response.arrayBuffer());
+	expect(bytes[0]).toBe(0x89);
+	expect(bytes[1]).toBe(0x50);
+	expect(bytes[2]).toBe(0x4e);
+	expect(bytes[3]).toBe(0x47);
+});
+
+it("returns 400 from POST /api/render on invalid input", async () => {
+	const response = await SELF.fetch("https://example.com/api/render", {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({ code: "const x = 1", font: "comic-sans" }),
+	});
+	expect(response.status).toBe(400);
+	const body = (await response.json()) as { readonly error?: string };
+	expect(body.error).toBeTruthy();
 });
 
 it("rejects an unknown theme", async () => {

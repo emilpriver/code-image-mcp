@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { Resvg } from "@cf-wasm/resvg/workerd";
 
 import {
+	decodeImageRequest,
 	MAX_COLUMNS,
 	MAX_LINES,
 	MAX_PIXELS,
@@ -9,15 +10,23 @@ import {
 	InvalidImageRequest,
 	RasterFailed,
 } from "./catalog.ts";
-import { jetBrainsMono } from "./font.ts";
+import { FONT_SPECS, loadFontBuffer } from "./font.ts";
 import { highlight, type Token, type TokenKind } from "./highlight.ts";
 import { renderSceneSvg, sceneTextOptions } from "./scenes.ts";
 
-const FONT_SIZE = 16;
-const CHAR_WIDTH = 9.6;
 const LINE_HEIGHT = 24;
 const INNER_PAD = 20;
 const HEADER_HEIGHT = 44;
+
+export const escapeXml = (value: string) =>
+	value
+		.replaceAll("&", "&amp;")
+		.replaceAll("<", "&lt;")
+		.replaceAll(">", "&gt;")
+		.replaceAll('"', "&quot;");
+
+export const windowLights = (cx: number, cy: number, radius = 5.5, gap = 18, opacity = 1) =>
+	`<circle cx="${cx}" cy="${cy}" r="${radius}" fill="#FF5F57" fill-opacity="${opacity}"/><circle cx="${cx + gap}" cy="${cy}" r="${radius}" fill="#FEBC2E" fill-opacity="${opacity}"/><circle cx="${cx + gap * 2}" cy="${cy}" r="${radius}" fill="#28C840" fill-opacity="${opacity}"/>`;
 
 type DrawnLine = {
 	readonly tokens: readonly Token[];
@@ -44,13 +53,6 @@ const colorFor = (kind: TokenKind, palette: ImageRequest["theme"]["syntax"]["dar
 			return palette.foreground;
 	}
 };
-
-const escapeXml = (value: string) =>
-	value
-		.replaceAll("&", "&amp;")
-		.replaceAll("<", "&lt;")
-		.replaceAll(">", "&gt;")
-		.replaceAll('"', "&quot;");
 
 const wrapTokens = (tokens: readonly Token[]): Token[][] => {
 	const lines: Token[][] = [];
@@ -102,6 +104,9 @@ const layout = (request: ImageRequest) => {
 
 const draw = (request: ImageRequest, lines: readonly DrawnLine[]) => {
 	const palette = request.darkMode ? request.theme.syntax.dark : request.theme.syntax.light;
+	const fontSpec = FONT_SPECS[request.font];
+	const fontSize = fontSpec.fontSize;
+	const charWidth = fontSpec.charWidth;
 	const longest = lines.reduce(
 		(max, line) =>
 			Math.max(
@@ -111,11 +116,11 @@ const draw = (request: ImageRequest, lines: readonly DrawnLine[]) => {
 		0,
 	);
 	const gutter = request.lineNumbers
-		? String(Math.max(lines.length, 1)).length * CHAR_WIDTH + 16
+		? String(Math.max(lines.length, 1)).length * charWidth + 16
 		: 0;
 	const scene = request.scene;
 	const sceneOpts = scene ? sceneTextOptions(scene.id) : undefined;
-	const contentWidth = Math.max(longest * CHAR_WIDTH, scene ? 300 : 180);
+	const contentWidth = Math.max(longest * charWidth, scene ? 300 : 180);
 	const headerHeight = sceneOpts
 		? sceneOpts.headerHeight
 		: request.design === "terminal" || request.design === "alacritty"
@@ -172,11 +177,11 @@ const draw = (request: ImageRequest, lines: readonly DrawnLine[]) => {
 		const dimmed = hasFocus && !line.highlighted;
 		const background = line.highlighted
 			? scene
-				? `<rect x="${originX}" y="${y - FONT_SIZE}" width="${windowWidth}" height="${LINE_HEIGHT}" fill="${focusAccent}" fill-opacity="0.11"/><rect x="${originX}" y="${y - FONT_SIZE}" width="3" height="${LINE_HEIGHT}" fill="${focusAccent}"/>`
-				: `<rect x="${originX + 8}" y="${y - FONT_SIZE}" width="${windowWidth - 16}" height="${LINE_HEIGHT}" fill="${highlightBg}"/>`
+				? `<rect x="${originX}" y="${y - 16}" width="${windowWidth}" height="${LINE_HEIGHT}" fill="${focusAccent}" fill-opacity="0.11"/><rect x="${originX}" y="${y - 16}" width="3" height="${LINE_HEIGHT}" fill="${focusAccent}"/>`
+				: `<rect x="${originX + 8}" y="${y - 16}" width="${windowWidth - 16}" height="${LINE_HEIGHT}" fill="${highlightBg}"/>`
 			: "";
 		const numbers = request.lineNumbers
-			? `<text x="${originX + INNER_PAD}" y="${y}" fill="${monoColor ?? palette.comment}" opacity="${dimmed ? 0.3 : 0.65}" font-size="${FONT_SIZE}">${index + 1}</text>`
+			? `<text x="${originX + INNER_PAD}" y="${y}" fill="${monoColor ?? palette.comment}" opacity="${dimmed ? 0.3 : 0.65}" font-size="${fontSize}">${index + 1}</text>`
 			: "";
 		const spans = line.tokens
 			.map((token) => {
@@ -191,7 +196,7 @@ const draw = (request: ImageRequest, lines: readonly DrawnLine[]) => {
 			.join("");
 		const filterAttr = textFilter ? ` filter="${textFilter}"` : "";
 		const opacityAttr = dimmed ? ' opacity="0.36"' : "";
-		return `${background}${numbers}<text x="${x}" y="${y}" fill="${monoColor ?? palette.foreground}"${opacityAttr} font-size="${FONT_SIZE}" xml:space="preserve"${filterAttr}>${spans}</text>`;
+		return `${background}${numbers}<text x="${x}" y="${y}" fill="${monoColor ?? palette.foreground}"${opacityAttr} font-size="${fontSize}" xml:space="preserve"${filterAttr}>${spans}</text>`;
 	});
 	if (scene) {
 		const sorted = [...request.highlightedLines].sort((a, b) => a - b);
@@ -232,8 +237,6 @@ const draw = (request: ImageRequest, lines: readonly DrawnLine[]) => {
 		? `<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${request.theme.background.from}"/><stop offset="1" stop-color="${request.theme.background.to}"/></linearGradient>`
 		: "";
 	const backdrop = request.background ? `<rect width="100%" height="100%" fill="url(#bg)"/>` : "";
-	const lights = (cx: number, cy: number) =>
-		`<circle cx="${cx}" cy="${cy}" r="5.5" fill="#FF5F57"/><circle cx="${cx + 18}" cy="${cy}" r="5.5" fill="#FEBC2E"/><circle cx="${cx + 36}" cy="${cy}" r="5.5" fill="#28C840"/>`;
 	const chrome = (() => {
 		if (request.design === "terminal") {
 			const bar = request.darkMode ? "#101010" : "#E4E4E7";
@@ -243,7 +246,7 @@ const draw = (request: ImageRequest, lines: readonly DrawnLine[]) => {
 		if (request.design === "ghostty") {
 			const body = request.darkMode ? "#1C1C1C" : "#F4F4F5";
 			const title = request.darkMode ? "#D0D0D0" : "#3A3A3C";
-			return `<rect x="${originX}" y="${originY}" width="${windowWidth}" height="${windowHeight}" fill="${body}"/>${lights(originX + 20, originY + 21)}<text x="${originX + windowWidth / 2}" y="${originY + 25}" text-anchor="middle" fill="${title}" font-size="13">${escapeXml(label)}</text>`;
+			return `<rect x="${originX}" y="${originY}" width="${windowWidth}" height="${windowHeight}" fill="${body}"/>${windowLights(originX + 20, originY + 21)}<text x="${originX + windowWidth / 2}" y="${originY + 25}" text-anchor="middle" fill="${title}" font-size="13">${escapeXml(label)}</text>`;
 		}
 		if (request.design === "kitty") {
 			const body = request.darkMode ? "#1E1E1E" : "#FAFAFA";
@@ -275,14 +278,14 @@ const draw = (request: ImageRequest, lines: readonly DrawnLine[]) => {
 			const body = request.darkMode ? "#181818" : "#FFFFFF";
 			const line = request.darkMode ? "#111111" : "#D0D0D0";
 			const title = request.darkMode ? "#D8D8D8" : "#1C1C1C";
-			return `<rect x="${originX}" y="${originY}" width="${windowWidth}" height="${windowHeight}" fill="${body}"/><rect x="${originX}" y="${originY}" width="${windowWidth}" height="${headerHeight}" fill="${bar}"/><rect x="${originX}" y="${originY + headerHeight - 1}" width="${windowWidth}" height="1" fill="${line}"/>${lights(originX + 18, originY + 18)}<text x="${originX + windowWidth / 2}" y="${originY + 23}" text-anchor="middle" fill="${title}" font-size="13">${escapeXml(label)}</text>`;
+			return `<rect x="${originX}" y="${originY}" width="${windowWidth}" height="${windowHeight}" fill="${body}"/><rect x="${originX}" y="${originY}" width="${windowWidth}" height="${headerHeight}" fill="${bar}"/><rect x="${originX}" y="${originY + headerHeight - 1}" width="${windowWidth}" height="1" fill="${line}"/>${windowLights(originX + 18, originY + 18)}<text x="${originX + windowWidth / 2}" y="${originY + 23}" text-anchor="middle" fill="${title}" font-size="13">${escapeXml(label)}</text>`;
 		}
 		if (request.design === "rust") {
 			const body = request.darkMode ? "#1c1917" : "#FAF7F5";
 			const accent = "#F74C00";
 			return `<rect x="${originX}" y="${originY}" width="${windowWidth}" height="${windowHeight}" fill="${body}"/><rect x="${originX}" y="${originY}" width="4" height="${windowHeight}" fill="${accent}"/><text x="${originX + 18}" y="${originY + 26}" fill="${titleColor}" font-size="13">${escapeXml(label)}</text><text x="${originX + windowWidth - 32}" y="${originY + 26}" fill="${accent}" font-size="12">rs</text>`;
 		}
-		return `<rect x="${originX}" y="${originY}" width="${windowWidth}" height="${windowHeight}" fill="${windowFill}"/><circle cx="${originX + 22}" cy="${originY + 22}" r="6" fill="#FF5F57"/><circle cx="${originX + 42}" cy="${originY + 22}" r="6" fill="#FEBC2E"/><circle cx="${originX + 62}" cy="${originY + 22}" r="6" fill="#28C840"/><text x="${originX + 84}" y="${originY + 27}" fill="${titleColor}" font-size="13">${escapeXml(label)}</text>`;
+		return `<rect x="${originX}" y="${originY}" width="${windowWidth}" height="${windowHeight}" fill="${windowFill}"/>${windowLights(originX + 22, originY + 22, 6, 20)}<text x="${originX + 84}" y="${originY + 27}" fill="${titleColor}" font-size="13">${escapeXml(label)}</text>`;
 	})();
 	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs>${gradient}<clipPath id="card"><rect x="${originX}" y="${originY}" width="${windowWidth}" height="${windowHeight}" rx="${radius}"/></clipPath></defs>${backdrop}<g clip-path="url(#card)">${chrome}${textNodes.join("")}</g></svg>`;
 	return { svg, width, height };
@@ -302,15 +305,17 @@ export const renderImage = Effect.fn("renderImage")(function* (request: ImageReq
 	if (lines instanceof InvalidImageRequest) return yield* Effect.fail(lines);
 	const drawn = draw(request, lines);
 	if (drawn instanceof InvalidImageRequest) return yield* Effect.fail(drawn);
+	const fontSpec = FONT_SPECS[request.font];
+	const fontBuffer = loadFontBuffer(request.font);
 	const png = yield* Effect.tryPromise({
 		try: async () => {
 			const resvg = await Resvg.async(drawn.svg, {
 				fitTo: { mode: "width", value: drawn.width * request.scale },
 				font: {
-					fontBuffers: [jetBrainsMono],
-					defaultFontFamily: "JetBrains Mono",
-					sansSerifFamily: "JetBrains Mono",
-					monospaceFamily: "JetBrains Mono",
+					fontBuffers: [fontBuffer],
+					defaultFontFamily: fontSpec.family,
+					sansSerifFamily: fontSpec.family,
+					monospaceFamily: fontSpec.family,
 				},
 				textRendering: 1,
 			});
@@ -336,7 +341,14 @@ export const renderImage = Effect.fn("renderImage")(function* (request: ImageReq
 		height: png.height,
 		theme: request.theme.id,
 		scene: request.scene?.id,
+		font: request.font,
 		design: request.design,
 		scale: request.scale,
 	};
+});
+
+export const generatePng = Effect.fn("generatePng")(function* (input: unknown) {
+	const request = yield* decodeImageRequest(input);
+	const image = yield* renderImage(request);
+	return { request, image };
 });

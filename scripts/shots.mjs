@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { Effect } from "effect";
-import { decodeImageRequest, SCENES, THEME_IDS } from "../src/catalog.ts";
-import { renderImage } from "../src/render.ts";
+import { SCENES, THEME_IDS } from "../src/catalog.ts";
+import { generatePng } from "../src/render.ts";
 
 const sceneSample = `export async function renderFrame(src: string, seed = 42) {
   const tokens = tokenize(src, "typescript")
@@ -120,23 +120,20 @@ export function greet(name: string) {
 await mkdir(new URL("../public/examples/", import.meta.url), { recursive: true });
 
 for (const shot of shots) {
-	const image = await Effect.runPromise(
-		Effect.gen(function* () {
-			const request = yield* decodeImageRequest({
-				code: shot.code,
-				scene: shot.scene,
-				theme: shot.theme,
-				design: shot.design,
-				language: shot.language,
-				title: shot.title,
-				padding: shot.padding,
-				lineNumbers: shot.lineNumbers,
-				highlightedLines: shot.highlightedLines,
-				darkMode: shot.scene ? undefined : true,
-				background: true,
-				scale: 2,
-			});
-			return yield* renderImage(request);
+	const { image } = await Effect.runPromise(
+		generatePng({
+			code: shot.code,
+			scene: shot.scene,
+			theme: shot.theme,
+			design: shot.design,
+			language: shot.language,
+			title: shot.title,
+			padding: shot.padding,
+			lineNumbers: shot.lineNumbers,
+			highlightedLines: shot.highlightedLines,
+			darkMode: shot.scene ? undefined : true,
+			background: true,
+			scale: 2,
 		}),
 	);
 	await writeFile(new URL(`../public/examples/${shot.file}`, import.meta.url), image.png);

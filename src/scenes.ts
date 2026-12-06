@@ -1,4 +1,5 @@
 import type { LanguageId, SceneId } from "./catalog.ts";
+import { escapeXml, windowLights } from "./render.ts";
 
 export type SceneContext = {
 	readonly scene: SceneId;
@@ -18,15 +19,7 @@ export type SceneContext = {
 	readonly focusLabel: string;
 };
 
-const escapeXml = (value: string) =>
-	value
-		.replaceAll("&", "&amp;")
-		.replaceAll("<", "&lt;")
-		.replaceAll(">", "&gt;")
-		.replaceAll('"', "&quot;");
-
-const lights = (cx: number, cy: number, opacity = 0.9) =>
-	`<circle cx="${cx}" cy="${cy}" r="5" fill="#FF5F57" fill-opacity="${opacity}"/><circle cx="${cx + 17}" cy="${cy}" r="5" fill="#FEBC2E" fill-opacity="${opacity}"/><circle cx="${cx + 34}" cy="${cy}" r="5" fill="#28C840" fill-opacity="${opacity}"/>`;
+const lights = (cx: number, cy: number, opacity = 0.9) => windowLights(cx, cy, 5, 17, opacity);
 
 const langBadge = (language: LanguageId) => {
 	switch (language) {

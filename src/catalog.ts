@@ -80,8 +80,21 @@ export const LANGUAGE_IDS = [
 	"plaintext",
 ] as const;
 
+export const FONT_IDS = [
+	"jetbrains",
+	"geist",
+	"plex",
+	"fira",
+	"source",
+	"space",
+	"martian",
+	"victor",
+	"sharetech",
+	"vt323",
+] as const;
+
 export const PADDING_OPTIONS = [16, 32, 64, 128] as const;
-export const SCALE_OPTIONS = [2, 4, 6] as const;
+export const SCALE_OPTIONS = [1, 2, 4, 6] as const;
 
 export const MAX_CHARACTERS = 8_000;
 export const MAX_COLUMNS = 96;
@@ -92,6 +105,7 @@ export type ThemeId = (typeof THEME_IDS)[number];
 export type DesignId = (typeof DESIGN_IDS)[number];
 export type SceneId = (typeof SCENE_IDS)[number];
 export type SceneCategory = "hardware" | "print" | "atmospheric" | "retro";
+export type FontId = (typeof FONT_IDS)[number];
 export type LanguageId = (typeof LANGUAGE_IDS)[number];
 export type Padding = (typeof PADDING_OPTIONS)[number];
 export type Scale = (typeof SCALE_OPTIONS)[number];
@@ -1091,6 +1105,7 @@ export const settings = {
 		theme: "pll" as const,
 		language: "typescript" as const,
 		design: "ghostty" as const,
+		font: "jetbrains" as const,
 		darkMode: true,
 		background: true,
 		padding: 64 as const,
@@ -1105,6 +1120,7 @@ export const settings = {
 		maxPixels: MAX_PIXELS,
 	},
 	scenes: SCENE_IDS,
+	fonts: FONT_IDS,
 };
 
 export const SCENES: readonly Scene[] = [
@@ -1277,6 +1293,7 @@ const ThemeSchema = Schema.Literals(THEME_IDS);
 const LanguageSchema = Schema.Literals(LANGUAGE_IDS);
 const DesignSchema = Schema.Literals(DESIGN_IDS);
 const SceneSchema = Schema.Literals(SCENE_IDS);
+const FontSchema = Schema.Literals(FONT_IDS);
 const PaddingSchema = Schema.Literals(PADDING_OPTIONS);
 const ScaleSchema = Schema.Literals(SCALE_OPTIONS);
 
@@ -1284,6 +1301,7 @@ export const GenerateImageInput = Schema.Struct({
 	code: Schema.String,
 	theme: Schema.optional(ThemeSchema),
 	scene: Schema.optional(SceneSchema),
+	font: Schema.optional(FontSchema),
 	language: Schema.optional(LanguageSchema),
 	design: Schema.optional(DesignSchema),
 	darkMode: Schema.optional(Schema.Boolean),
@@ -1312,6 +1330,7 @@ export type ImageRequest = {
 	readonly code: string;
 	readonly theme: Theme;
 	readonly scene: Scene | undefined;
+	readonly font: FontId;
 	readonly language: LanguageId;
 	readonly design: DesignId;
 	readonly darkMode: boolean;
@@ -1353,6 +1372,7 @@ export const decodeImageRequest = Effect.fn("decodeImageRequest")(function* (inp
 		code,
 		theme,
 		scene,
+		font: decoded.font ?? settings.defaults.font,
 		language: decoded.language ?? settings.defaults.language,
 		design: decoded.design ?? settings.defaults.design,
 		darkMode: decoded.darkMode ?? scene?.defaultDarkMode ?? settings.defaults.darkMode,
