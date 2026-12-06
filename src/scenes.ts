@@ -1,4 +1,4 @@
-import type { LanguageId, SceneId } from "./catalog.ts";
+import { LANGUAGE_META, type LanguageId, type SceneId } from "./catalog.ts";
 import { escapeXml, windowLights } from "./render.ts";
 
 export type SceneContext = {
@@ -21,32 +21,7 @@ export type SceneContext = {
 
 const lights = (cx: number, cy: number, opacity = 0.9) => windowLights(cx, cy, 5, 17, opacity);
 
-const langBadge = (language: LanguageId) => {
-	switch (language) {
-		case "typescript":
-			return "TS";
-		case "javascript":
-			return "JS";
-		case "python":
-			return "PY";
-		case "rust":
-			return "RS";
-		case "go":
-			return "GO";
-		case "json":
-			return "JSON";
-		case "shell":
-			return "SH";
-		case "sql":
-			return "SQL";
-		case "html":
-			return "HTML";
-		case "css":
-			return "CSS";
-		case "plaintext":
-			return "TXT";
-	}
-};
+const langBadge = (language: LanguageId) => LANGUAGE_META[language].badge;
 
 export const sceneTextOptions = (
 	scene: SceneId,
@@ -111,7 +86,8 @@ export const renderSceneSvg = (ctx: SceneContext): string => {
 	} = ctx;
 	const label = escapeXml(ctx.label);
 	const badge = langBadge(ctx.language);
-	const langUpper = ctx.language.toUpperCase();
+	const langName = escapeXml(LANGUAGE_META[ctx.language].name);
+	const langUpper = langName.toUpperCase();
 
 	switch (scene) {
 		case "aurora": {
@@ -738,7 +714,7 @@ export const renderSceneSvg = (ctx: SceneContext): string => {
 					<rect x="${X}" y="${Y}" width="${CW}" height="${HH}" fill="#FAF8F5"/>
 					<line x1="${X}" y1="${Y + HH}" x2="${X + CW}" y2="${Y + HH}" stroke="#E7E0D4"/>
 					<text x="${X + 20}" y="${Y + HH / 2 + 4}" fill="#44403C" font-size="12">Listing 4.2 — ${label}</text>
-					<text x="${X + CW - 20}" y="${Y + HH / 2 + 4}" text-anchor="end" fill="#A8A29E" font-size="10.5">${ctx.language}</text>
+					<text x="${X + CW - 20}" y="${Y + HH / 2 + 4}" text-anchor="end" fill="#A8A29E" font-size="10.5">${langName}</text>
 					${codeSvg}
 				</g>
 				<rect x="${X + 0.5}" y="${Y + 0.5}" width="${CW - 1}" height="${CH - 1}" rx="5.5" fill="none" stroke="#E2D9C8"/>

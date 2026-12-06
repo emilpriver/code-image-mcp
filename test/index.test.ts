@@ -1,7 +1,7 @@
 import { SELF } from "cloudflare:test";
 import { expect, it } from "vite-plus/test";
 
-import { FONT_IDS, SCENE_IDS, THEME_IDS } from "../src/catalog.ts";
+import { FONT_IDS, LANGUAGE_IDS, SCENE_IDS, THEME_IDS } from "../src/catalog.ts";
 
 const endpoint = "https://example.com/mcp";
 
@@ -62,6 +62,7 @@ it("serves a homepage that explains the endpoint", async () => {
 	expect(html).toContain("/examples/alacritty.png");
 	expect(html).toContain("/examples/rust.png");
 	for (const id of FONT_IDS) expect(html).toContain(`value="${id}"`);
+	for (const id of LANGUAGE_IDS) expect(html).toContain(`value="${id}"`);
 	for (const id of SCENE_IDS) expect(html).toContain(`/examples/scene-${id}.png`);
 	for (const id of THEME_IDS) expect(html).toContain(`/examples/${id}.png`);
 });
@@ -201,6 +202,25 @@ it("scales output dimensions with fontSize and rejects out-of-range fontSize", a
 		body: JSON.stringify({ code: "const x = 1", fontSize: 64 }),
 	});
 	expect(bad.status).toBe(400);
+});
+
+it("highlights new ray.so languages via POST /api/render?format=svg", async () => {
+	for (const [language, code] of [
+		["zig", 'const std = @import("std");\npub fn main() void {}\n'],
+		["elixir", "defmodule App do\n  def run, do: :ok\nend\n"],
+		["diff", "@@ -1,2 +1,2 @@\n-old\n+new\n"],
+		["yaml", "name: code-image\nscale: 2\n"],
+		["dockerfile", "FROM node:24-alpine\nRUN npm ci\n"],
+		["swift", "struct User { let name: String }\n"],
+	] as const) {
+		const res = await SELF.fetch("https://example.com/api/render?format=svg", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ code, language, scene: "blueprint" }),
+		});
+		expect(res.status).toBe(200);
+		expect(await res.text()).toContain("<svg");
+	}
 });
 
 it("returns 400 from POST /api/render on invalid input", async () => {

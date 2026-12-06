@@ -3,6 +3,7 @@ import {
 	FONT_IDS,
 	FONT_SIZE_OPTIONS,
 	LANGUAGE_IDS,
+	LANGUAGE_META,
 	PADDING_OPTIONS,
 	SCENES,
 	SCENE_IDS,
@@ -80,7 +81,8 @@ const fontSizeOptions = FONT_SIZE_OPTIONS.map(
 ).join("");
 
 const langOptions = LANGUAGE_IDS.map(
-	(id) => `<option value="${id}"${id === "typescript" ? " selected" : ""}>${id}</option>`,
+	(id) =>
+		`<option value="${id}"${id === "typescript" ? " selected" : ""}>${escapeXml(LANGUAGE_META[id].name)}</option>`,
 ).join("");
 
 const designOptions = DESIGN_IDS.map(
@@ -583,7 +585,7 @@ footer a { font-family: var(--mono); }
       <p>Direct HTTP PNG renderer used by the studio above. Pass the same JSON body; add <code>?download=1</code> for attachment headers.</p>
     </div>
   </div>
-  <p class="meta">Fonts: <code>${fonts}</code>. Padding ${settings.padding.join(" ")}. Scale ${settings.scale.join(" ")}. Languages: ${languages}. Limits: ${settings.limits.maxCharacters} characters, ${settings.limits.maxLines} lines, ${settings.limits.maxColumns} columns, ${settings.limits.maxPixels.toLocaleString("en-US")} pixels.</p>
+  <p class="meta">Fonts: <code>${fonts}</code>. Padding ${settings.padding.join(" ")}. Scale ${settings.scale.join(" ")}. ${LANGUAGE_IDS.length} languages: ${languages}. Limits: ${settings.limits.maxCharacters} characters, ${settings.limits.maxLines} lines, ${settings.limits.maxColumns} columns, ${settings.limits.maxPixels.toLocaleString("en-US")} pixels.</p>
   <div class="block">
     <h3>generate_image</h3>
     <div class="snippet">
