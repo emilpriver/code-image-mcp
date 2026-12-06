@@ -256,7 +256,8 @@ code, pre, textarea, select, input { font-family: var(--mono); }
 .workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 360px;
-  min-height: 680px;
+  min-height: calc(100vh - 52px);
+  min-height: calc(100dvh - 52px);
   border-bottom: 1px solid var(--line);
 }
 .canvas-pane {
@@ -315,7 +316,8 @@ code, pre, textarea, select, input { font-family: var(--mono); }
 .stage-canvas img,
 .stage-canvas svg {
   max-width: 100%;
-  max-height: 580px;
+  max-height: calc(100vh - 150px);
+  max-height: calc(100dvh - 150px);
   width: auto;
   height: auto;
   display: block;
@@ -487,7 +489,7 @@ code, pre, textarea, select, input { font-family: var(--mono); }
 .toggle input { margin: 0; accent-color: var(--accent); }
 #codeInput {
   width: 100%;
-  min-height: 148px;
+  min-height: 220px;
   flex: 1;
   resize: vertical;
   padding: 10px 11px;
