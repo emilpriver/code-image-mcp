@@ -10,4 +10,12 @@ npm test
 npm run dev
 ```
 
-The homepage is `http://localhost:5173/`. The MCP endpoint is `http://localhost:5173/mcp`. `npm run deploy` publishes both with the `cf` CLI. In production the homepage is `https://code-image.priver.dev/` and the MCP endpoint is `https://code-image.priver.dev/mcp`. It has no authentication.
+The homepage is `http://localhost:5173/`. The public image API is `POST` / `GET /api/image` (with `GET /api/options` and `GET /llms.txt`), and the MCP endpoint is `/mcp`. `npm run deploy` publishes with the `cf` CLI. In production:
+
+- Studio: `https://code-image.priver.dev/`
+- Public API: `https://code-image.priver.dev/api/image`
+- Options JSON: `https://code-image.priver.dev/api/options`
+- LLM docs: `https://code-image.priver.dev/llms.txt`
+- MCP endpoint: `https://code-image.priver.dev/mcp`
+
+No authentication is required.

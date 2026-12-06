@@ -51,7 +51,9 @@ it("serves a homepage that explains the endpoint", async () => {
 	expect(html).toContain('id="fontSelect"');
 	expect(html).toContain('id="fontSizeSelect"');
 	expect(html).toContain('id="downloadBtn"');
-	expect(html).toContain("/api/render");
+	expect(html).toContain("/api/image");
+	expect(html).toContain("/llms.txt");
+	expect(html).toContain("/api/options");
 	expect(html).toContain("list_scenes");
 	expect(html).toContain("list_themes");
 	expect(html).toContain("generate_image");
@@ -221,6 +223,75 @@ it("highlights new ray.so languages via POST /api/render?format=svg", async () =
 		expect(res.status).toBe(200);
 		expect(await res.text()).toContain("<svg");
 	}
+});
+
+it("serves /llms.txt with API, MCP, scenes, fonts, and languages docs", async () => {
+	const res = await SELF.fetch("https://example.com/llms.txt");
+	expect(res.status).toBe(200);
+	expect(res.headers.get("content-type")).toContain("text/plain");
+	expect(res.headers.get("access-control-allow-origin")).toBe("*");
+	const text = await res.text();
+	expect(text).toContain("https://code-image.priver.dev/api/image");
+	expect(text).toContain("https://code-image.priver.dev/mcp");
+	expect(text).toContain("POST /api/image");
+	expect(text).toContain("GET /api/image");
+	expect(text).toContain("`pcb`");
+	expect(text).toContain("`geist`");
+	expect(text).toContain("zig (Zig)");
+});
+
+it("serves public POST and GET /api/image, /api/options, and CORS preflight", async () => {
+	const preflight = await SELF.fetch("https://example.com/api/image", { method: "OPTIONS" });
+	expect(preflight.status).toBe(204);
+	expect(preflight.headers.get("access-control-allow-origin")).toBe("*");
+
+	const postPng = await SELF.fetch("https://example.com/api/image", {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({
+			code: "export const ok = true\n",
+			scene: "aurora",
+			font: "geist",
+			fontSize: 18,
+			scale: 1,
+		}),
+	});
+	expect(postPng.status).toBe(200);
+	expect(postPng.headers.get("content-type")).toBe("image/png");
+	expect(postPng.headers.get("access-control-allow-origin")).toBe("*");
+	const pngBytes = new Uint8Array(await postPng.arrayBuffer());
+	expect(pngBytes[0]).toBe(0x89);
+	expect(pngBytes[1]).toBe(0x50);
+
+	const postSvgBody = await SELF.fetch("https://example.com/api/image", {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({ code: "const x = 1\n", scene: "pcb", format: "svg" }),
+	});
+	expect(postSvgBody.status).toBe(200);
+	expect(postSvgBody.headers.get("content-type")).toContain("image/svg+xml");
+	expect(await postSvgBody.text()).toContain("<svg");
+
+	const getSvg = await SELF.fetch(
+		"https://example.com/api/image?code=const+x+%3D+1&scene=blueprint&font=plex&fontSize=16&lineNumbers=true&highlightedLines=1&format=svg",
+	);
+	expect(getSvg.status).toBe(200);
+	expect(getSvg.headers.get("content-type")).toContain("image/svg+xml");
+	expect(await getSvg.text()).toContain("IBM Plex Mono");
+
+	const missingCode = await SELF.fetch("https://example.com/api/image");
+	expect(missingCode.status).toBe(400);
+
+	const optionsRes = await SELF.fetch("https://example.com/api/options");
+	expect(optionsRes.status).toBe(200);
+	const options = (await optionsRes.json()) as {
+		readonly scenes: readonly unknown[];
+		readonly fonts: readonly unknown[];
+		readonly languages: readonly unknown[];
+	};
+	expect(options.scenes.length).toBe(SCENE_IDS.length);
+	expect(options.fonts.length).toBe(FONT_IDS.length);
+	expect(options.languages.length).toBe(LANGUAGE_IDS.length);
 });
 
 it("returns 400 from POST /api/render on invalid input", async () => {

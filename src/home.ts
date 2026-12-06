@@ -13,7 +13,10 @@ import {
 import { FONT_SPECS } from "./font.ts";
 import { escapeXml } from "./render.ts";
 
-const endpoint = "https://code-image.priver.dev/mcp";
+const origin = "https://code-image.priver.dev";
+const endpoint = `${origin}/mcp`;
+const apiEndpoint = `${origin}/api/image`;
+const llmsEndpoint = `${origin}/llms.txt`;
 
 const cursorConfig = `{
   "mcpServers": {
@@ -31,6 +34,20 @@ const claudeConfig = `{
     }
   }
 }`;
+
+const curlApiExample = `curl -X POST "${apiEndpoint}" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "code": "export const answer = 42\\n",
+    "scene": "pcb",
+    "font": "geist",
+    "fontSize": 16,
+    "language": "typescript",
+    "lineNumbers": true
+  }' \\
+  --output code.png`;
+
+const getApiExample = `${apiEndpoint}?code=export+const+answer+%3D+42&scene=aurora&font=geist&fontSize=16&language=typescript`;
 
 const callExample = `{
   "code": "export const answer = 42\\n",
@@ -441,9 +458,11 @@ footer a { font-family: var(--mono); }
   </div>
   <nav>
     <a href="#studio">studio</a>
-    <a href="#connect">connect mcp</a>
+    <a href="#api">api</a>
+    <a href="#connect">mcp</a>
     <a href="#tools">tools</a>
     <a href="#scenes">scenes</a>
+    <a href="/llms.txt">llms.txt</a>
   </nav>
 </header>
 
@@ -531,6 +550,30 @@ footer a { font-family: var(--mono); }
   </div>
 </section>
 
+<section id="api">
+  <h2>public api &amp; llms.txt</h2>
+  <p class="meta">Send code and styling instructions to <code>POST /api/image</code> or <code>GET /api/image</code> and get a <code>PNG</code> or <code>SVG</code> back. CORS enabled, no token. Read <a href="/llms.txt"><code>/llms.txt</code></a> for the full agent guide or <code>GET /api/options</code> for all valid values.</p>
+  <div class="docs-grid">
+    <div class="block">
+      <h3>post /api/image</h3>
+      <p>JSON body in, <code>image/png</code> out (pass <code>"format": "svg"</code> or <code>?format=svg</code> for SVG, <code>?download=1</code> for attachment).</p>
+      <div class="snippet">
+        <button type="button" data-copy>copy</button>
+        <pre>${curlApiExample}</pre>
+      </div>
+    </div>
+    <div class="block">
+      <h3>get /api/image &amp; llms.txt</h3>
+      <p>Direct URL for Markdown embeds and previews. Full docs at <a href="/llms.txt">${llmsEndpoint}</a>.</p>
+      <div class="snippet">
+        <button type="button" data-copy>copy</button>
+        <pre>${getApiExample}</pre>
+      </div>
+      <p style="margin-top:10px"><code>GET /api/options</code> returns all scenes, themes, fonts, languages, designs, defaults, and limits as JSON.</p>
+    </div>
+  </div>
+</section>
+
 <section id="connect">
   <h2>connect mcp</h2>
   <div class="docs-grid">
@@ -581,8 +624,12 @@ footer a { font-family: var(--mono); }
       <p>Code in. <code>image/png</code> back. Optional <code>scene</code>, <code>theme</code>, <code>font</code>, <code>fontSize</code> (${settings.limits.minFontSize}–${settings.limits.maxFontSize}, default ${settings.defaults.fontSize}), <code>language</code>, <code>design</code>, <code>darkMode</code>, <code>background</code>, <code>padding</code>, <code>lineNumbers</code>, <code>title</code>, <code>scale</code>, <code>highlightedLines</code>.</p>
     </div>
     <div>
-      <code>POST /api/render</code>
-      <p>Direct HTTP PNG renderer used by the studio above. Pass the same JSON body; add <code>?download=1</code> for attachment headers.</p>
+      <code>POST / GET /api/image</code>
+      <p>Public HTTP image API (also aliased at <code>/api/render</code>). Returns <code>image/png</code> or <code>image/svg+xml</code> (<code>format=svg</code>); add <code>?download=1</code> for attachment headers.</p>
+    </div>
+    <div>
+      <code>GET /api/options</code> &amp; <code>GET /llms.txt</code>
+      <p>JSON catalog of all options and a plain-text <a href="/llms.txt"><code>llms.txt</code></a> guide for AI agents.</p>
     </div>
   </div>
   <p class="meta">Fonts: <code>${fonts}</code>. Padding ${settings.padding.join(" ")}. Scale ${settings.scale.join(" ")}. ${LANGUAGE_IDS.length} languages: ${languages}. Limits: ${settings.limits.maxCharacters} characters, ${settings.limits.maxLines} lines, ${settings.limits.maxColumns} columns, ${settings.limits.maxPixels.toLocaleString("en-US")} pixels.</p>
@@ -641,7 +688,7 @@ footer a { font-family: var(--mono); }
 </section>
 
 <footer>
-  <a href="${endpoint}">${endpoint}</a>
+  <span><a href="${endpoint}">${endpoint}</a> · <a href="/llms.txt">/llms.txt</a> · <a href="/api/options">/api/options</a></span>
   <span>No token · Rendered with resvg on Cloudflare Workers</span>
 </footer>
 </div>
@@ -794,7 +841,7 @@ footer a { font-family: var(--mono); }
     if (format === "svg") params.set("format", "svg");
     if (download) params.set("download", "1");
     const qs = params.toString();
-    const res = await fetch(qs ? "/api/render?" + qs : "/api/render", {
+    const res = await fetch(qs ? "/api/image?" + qs : "/api/image", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(payload),

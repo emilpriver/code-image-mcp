@@ -1,9 +1,19 @@
 import { createMcpHandler } from "agents/mcp/server";
 import { Effect, Result } from "effect";
 
-import { FONT_IDS, type FontId } from "./catalog.ts";
-import { loadFontBuffer } from "./font.ts";
+import {
+	DESIGN_IDS,
+	FONT_IDS,
+	LANGUAGE_IDS,
+	LANGUAGE_META,
+	SCENES,
+	THEMES,
+	settings,
+	type FontId,
+} from "./catalog.ts";
+import { FONT_SPECS, loadFontBuffer } from "./font.ts";
 import { homepage } from "./home.ts";
+import { llmsTxt } from "./llms.ts";
 import { generatePng, generateSvg } from "./render.ts";
 import { createServer } from "./server.ts";
 
@@ -12,6 +22,19 @@ const handler = createMcpHandler(createServer);
 const htmlHeaders = {
 	"content-type": "text/html; charset=utf-8",
 	"cache-control": "public, max-age=60",
+};
+
+const corsHeaders = {
+	"access-control-allow-origin": "*",
+	"access-control-allow-methods": "GET, POST, OPTIONS",
+	"access-control-allow-headers": "content-type",
+	"access-control-expose-headers": "x-image-width, x-image-height, content-disposition",
+};
+
+const llmsHeaders = {
+	"content-type": "text/plain; charset=utf-8",
+	"cache-control": "public, max-age=300",
+	...corsHeaders,
 };
 
 const fontHeaders = {
@@ -31,27 +54,79 @@ const safeFilename = (title: string, fallback: string, ext: string) => {
 	return `${cleaned || fallback}.${ext}`;
 };
 
-const handleRender = async (request: Request, url: URL) => {
-	let body: unknown;
-	try {
-		body = await request.json();
-	} catch {
-		return Response.json({ error: "Expected a JSON request body." }, { status: 400 });
+const parseBool = (value: string | null): boolean | undefined => {
+	if (value === null) return undefined;
+	const lower = value.toLowerCase();
+	if (lower === "true" || lower === "1") return true;
+	if (lower === "false" || lower === "0") return false;
+	return undefined;
+};
+
+const parseIntParam = (value: string | null): number | undefined => {
+	if (value === null || value.trim() === "") return undefined;
+	const n = Number(value);
+	return Number.isInteger(n) ? n : Number.NaN;
+};
+
+const parseLineSpec = (raw: string | null): number[] | undefined => {
+	if (!raw) return undefined;
+	const out: number[] = [];
+	for (const part of raw.split(",")) {
+		const s = part.trim();
+		if (!s) continue;
+		const range = s.match(/^(\d+)\s*-\s*(\d+)$/);
+		if (range) {
+			const a = Number(range[1]);
+			const b = Number(range[2]);
+			for (let n = Math.min(a, b); n <= Math.max(a, b) && out.length < 80; n++) out.push(n);
+		} else if (/^\d+$/.test(s)) {
+			out.push(Number(s));
+		}
 	}
-	const format = url.searchParams.get("format") === "svg" ? "svg" : "png";
+	return out.length > 0 ? [...new Set(out.filter((n) => n > 0))] : undefined;
+};
+
+const inputFromQuery = (params: URLSearchParams): Record<string, unknown> => {
+	const input: Record<string, unknown> = {
+		code: params.get("code") ?? "",
+	};
+	for (const key of ["scene", "theme", "font", "language", "design", "title"] as const) {
+		const value = params.get(key);
+		if (value !== null && value.length > 0) input[key] = value;
+	}
+	for (const key of ["fontSize", "padding", "scale"] as const) {
+		const value = parseIntParam(params.get(key));
+		if (value !== undefined) input[key] = value;
+	}
+	for (const key of ["darkMode", "background", "lineNumbers"] as const) {
+		const value = parseBool(params.get(key));
+		if (value !== undefined) input[key] = value;
+	}
+	const lines = parseLineSpec(params.get("highlightedLines"));
+	if (lines) input.highlightedLines = lines;
+	return input;
+};
+
+const renderResponse = async (
+	input: unknown,
+	format: "png" | "svg",
+	download: boolean,
+	cacheControl: string,
+) => {
 	if (format === "svg") {
-		const result = await Effect.runPromise(Effect.result(generateSvg(body)));
+		const result = await Effect.runPromise(Effect.result(generateSvg(input)));
 		if (Result.isFailure(result)) {
-			return Response.json({ error: result.failure.reason }, { status: 400 });
+			return Response.json({ error: result.failure.reason }, { status: 400, headers: corsHeaders });
 		}
 		const { request: decoded, rendered } = result.success;
 		const headers = new Headers({
 			"content-type": "image/svg+xml; charset=utf-8",
-			"cache-control": "no-store",
+			"cache-control": cacheControl,
 			"x-image-width": String(rendered.scaledWidth),
 			"x-image-height": String(rendered.scaledHeight),
+			...corsHeaders,
 		});
-		if (url.searchParams.get("download") === "1") {
+		if (download) {
 			const fallback = decoded.scene ? `code-${decoded.scene.id}` : `code-${decoded.theme.id}`;
 			headers.set(
 				"content-disposition",
@@ -60,19 +135,20 @@ const handleRender = async (request: Request, url: URL) => {
 		}
 		return new Response(rendered.svg, { status: 200, headers });
 	}
-	const result = await Effect.runPromise(Effect.result(generatePng(body)));
+	const result = await Effect.runPromise(Effect.result(generatePng(input)));
 	if (Result.isFailure(result)) {
 		const status = result.failure._tag === "InvalidImageRequest" ? 400 : 500;
-		return Response.json({ error: result.failure.reason }, { status });
+		return Response.json({ error: result.failure.reason }, { status, headers: corsHeaders });
 	}
 	const { request: decoded, image } = result.success;
 	const headers = new Headers({
 		"content-type": "image/png",
-		"cache-control": "no-store",
+		"cache-control": cacheControl,
 		"x-image-width": String(image.width),
 		"x-image-height": String(image.height),
+		...corsHeaders,
 	});
-	if (url.searchParams.get("download") === "1") {
+	if (download) {
 		const fallback = decoded.scene ? `code-${decoded.scene.id}` : `code-${decoded.theme.id}`;
 		headers.set(
 			"content-disposition",
@@ -82,11 +158,84 @@ const handleRender = async (request: Request, url: URL) => {
 	return new Response(new Uint8Array(image.png), { status: 200, headers });
 };
 
+const handlePostImage = async (request: Request, url: URL) => {
+	let body: unknown;
+	try {
+		body = await request.json();
+	} catch {
+		return Response.json(
+			{ error: "Expected a JSON request body." },
+			{ status: 400, headers: corsHeaders },
+		);
+	}
+	const bodyFormat =
+		typeof body === "object" && body !== null && "format" in body
+			? (body as { readonly format?: unknown }).format
+			: undefined;
+	const rawFormat = url.searchParams.get("format") ?? bodyFormat ?? "png";
+	if (rawFormat !== "png" && rawFormat !== "svg") {
+		return Response.json(
+			{ error: 'format must be "png" or "svg".' },
+			{ status: 400, headers: corsHeaders },
+		);
+	}
+	return renderResponse(body, rawFormat, url.searchParams.get("download") === "1", "no-store");
+};
+
+const handleGetImage = async (url: URL) => {
+	if (!url.searchParams.has("code")) {
+		return Response.json(
+			{ error: 'Missing required "code" query parameter.' },
+			{ status: 400, headers: corsHeaders },
+		);
+	}
+	const rawFormat = url.searchParams.get("format") ?? "png";
+	if (rawFormat !== "png" && rawFormat !== "svg") {
+		return Response.json(
+			{ error: 'format must be "png" or "svg".' },
+			{ status: 400, headers: corsHeaders },
+		);
+	}
+	return renderResponse(
+		inputFromQuery(url.searchParams),
+		rawFormat,
+		url.searchParams.get("download") === "1",
+		"public, max-age=300",
+	);
+};
+
+const handleOptions = () =>
+	Response.json(
+		{
+			scenes: SCENES,
+			themes: THEMES,
+			fonts: FONT_IDS.map((id) => ({ id, name: FONT_SPECS[id].name })),
+			languages: LANGUAGE_IDS.map((id) => LANGUAGE_META[id]),
+			designs: DESIGN_IDS,
+			settings,
+		},
+		{
+			headers: {
+				"cache-control": "public, max-age=300",
+				...corsHeaders,
+			},
+		},
+	);
+
 export default {
 	fetch(request, env, ctx) {
 		const url = new URL(request.url);
+		if (request.method === "OPTIONS" && url.pathname.startsWith("/api/")) {
+			return new Response(null, { status: 204, headers: corsHeaders });
+		}
 		if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {
 			return new Response(homepage(), { headers: htmlHeaders });
+		}
+		if (request.method === "GET" && url.pathname === "/llms.txt") {
+			return new Response(llmsTxt(), { headers: llmsHeaders });
+		}
+		if (request.method === "GET" && url.pathname === "/api/options") {
+			return handleOptions();
 		}
 		if (
 			request.method === "GET" &&
@@ -101,8 +250,9 @@ export default {
 				});
 			}
 		}
-		if (request.method === "POST" && url.pathname === "/api/render") {
-			return handleRender(request, url);
+		if (url.pathname === "/api/image" || url.pathname === "/api/render") {
+			if (request.method === "POST") return handlePostImage(request, url);
+			if (request.method === "GET") return handleGetImage(url);
 		}
 		if (request.method === "GET" && url.pathname === "/favicon.ico") {
 			return new Response(null, { status: 204 });
