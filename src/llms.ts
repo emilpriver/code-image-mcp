@@ -68,7 +68,7 @@ Response headers:
 - \`Content-Type\`: \`image/png\` or \`image/svg+xml; charset=utf-8\`
 - \`X-Image-Width\` / \`X-Image-Height\`: output pixel dimensions
 
-Errors return HTTP \`400\` with \`{ "error": "..." }\`.
+Errors return HTTP \`400\` with \`{ "error": "..." }\`. Rate limits apply per client IP (\`120/min\` for SVG previews, \`30/min\` for PNG and MCP renders) and return HTTP \`429\` with \`Retry-After: 60\`.
 
 ### GET /api/image
 

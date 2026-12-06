@@ -382,3 +382,55 @@ it("rejects an unknown scene", async () => {
 	const failed = body.error !== undefined || body.result?.isError === true;
 	expect(failed).toBe(true);
 });
+
+it("rate limits per CF-Connecting-IP with separate SVG preview and PNG/MCP buckets", async () => {
+	const blockedIp = "203.0.113.42";
+	const otherIp = "203.0.113.99";
+
+	for (let i = 0; i < 30; i++) {
+		const res = await SELF.fetch("https://example.com/api/image", {
+			method: "POST",
+			headers: {
+				"content-type": "application/json",
+				"cf-connecting-ip": blockedIp,
+			},
+			body: JSON.stringify({ code: "const x = 1", theme: "nonexistent" }),
+		});
+		expect(res.status).toBe(400);
+	}
+
+	const limited = await SELF.fetch("https://example.com/api/image", {
+		method: "POST",
+		headers: {
+			"content-type": "application/json",
+			"cf-connecting-ip": blockedIp,
+		},
+		body: JSON.stringify({ code: "const x = 1" }),
+	});
+	expect(limited.status).toBe(429);
+	expect(limited.headers.get("retry-after")).toBe("60");
+	expect(limited.headers.get("access-control-allow-origin")).toBe("*");
+	const errBody = (await limited.json()) as { readonly error?: string };
+	expect(errBody.error).toContain("Rate limit exceeded");
+
+	const otherUser = await SELF.fetch("https://example.com/api/image", {
+		method: "POST",
+		headers: {
+			"content-type": "application/json",
+			"cf-connecting-ip": otherIp,
+		},
+		body: JSON.stringify({ code: "const x = 1", theme: "nonexistent" }),
+	});
+	expect(otherUser.status).toBe(400);
+
+	const svgPreview = await SELF.fetch("https://example.com/api/image?format=svg", {
+		method: "POST",
+		headers: {
+			"content-type": "application/json",
+			"cf-connecting-ip": blockedIp,
+		},
+		body: JSON.stringify({ code: "const ok = true", scene: "aurora" }),
+	});
+	expect(svgPreview.status).toBe(200);
+	expect(svgPreview.headers.get("content-type")).toContain("image/svg+xml");
+});

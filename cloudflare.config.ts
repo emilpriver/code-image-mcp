@@ -1,4 +1,4 @@
-import { defineConfig } from "cf/config";
+import { bindings, defineConfig } from "cf/config";
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
 export default defineConfig({
@@ -12,5 +12,15 @@ export default defineConfig({
 			notFoundHandling: "none",
 		},
 		domains: ["code-image.priver.dev"],
+		env: {
+			PREVIEW_LIMITER: bindings.rateLimit({
+				namespace: "1001",
+				simple: { limit: 120, period: 60 },
+			}),
+			RENDER_LIMITER: bindings.rateLimit({
+				namespace: "1002",
+				simple: { limit: 30, period: 60 },
+			}),
+		},
 	},
 });

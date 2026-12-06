@@ -34,7 +34,31 @@ const corsHeaders = {
 	"access-control-allow-origin": "*",
 	"access-control-allow-methods": "GET, POST, OPTIONS",
 	"access-control-allow-headers": "content-type",
-	"access-control-expose-headers": "x-image-width, x-image-height, content-disposition",
+	"access-control-expose-headers":
+		"x-image-width, x-image-height, content-disposition, retry-after",
+};
+
+const RATE_LIMIT_PERIOD_SECONDS = 60;
+
+const clientIp = (request: Request) => request.headers.get("cf-connecting-ip")?.trim() || "local";
+
+const enforceRateLimit = async (
+	limiter: RateLimit,
+	request: Request,
+	scope: "svg" | "png" | "mcp",
+): Promise<Response | null> => {
+	const { success } = await limiter.limit({ key: `${scope}:${clientIp(request)}` });
+	if (success) return null;
+	return Response.json(
+		{ error: "Rate limit exceeded. Please slow down and try again." },
+		{
+			status: 429,
+			headers: {
+				"retry-after": String(RATE_LIMIT_PERIOD_SECONDS),
+				...corsHeaders,
+			},
+		},
+	);
 };
 
 const htmlHeaders = {
@@ -189,7 +213,7 @@ const renderResponse = async (
 	return new Response(new Uint8Array(image.png), { status: 200, headers });
 };
 
-const handlePostImage = async (request: Request, url: URL) => {
+const handlePostImage = async (request: Request, url: URL, env: Env) => {
 	let body: unknown;
 	try {
 		body = await request.json();
@@ -210,10 +234,16 @@ const handlePostImage = async (request: Request, url: URL) => {
 			{ status: 400, headers: corsHeaders },
 		);
 	}
+	const limited = await enforceRateLimit(
+		rawFormat === "svg" ? env.PREVIEW_LIMITER : env.RENDER_LIMITER,
+		request,
+		rawFormat,
+	);
+	if (limited) return limited;
 	return renderResponse(body, rawFormat, url.searchParams.get("download") === "1", "no-store");
 };
 
-const handleGetImage = async (url: URL) => {
+const handleGetImage = async (request: Request, url: URL, env: Env) => {
 	if (!url.searchParams.has("code")) {
 		return Response.json(
 			{ error: 'Missing required "code" query parameter.' },
@@ -227,6 +257,12 @@ const handleGetImage = async (url: URL) => {
 			{ status: 400, headers: corsHeaders },
 		);
 	}
+	const limited = await enforceRateLimit(
+		rawFormat === "svg" ? env.PREVIEW_LIMITER : env.RENDER_LIMITER,
+		request,
+		rawFormat,
+	);
+	if (limited) return limited;
 	return renderResponse(
 		inputFromQuery(url.searchParams),
 		rawFormat,
@@ -254,7 +290,7 @@ const handleOptions = () =>
 	);
 
 export default {
-	fetch(request, env, ctx) {
+	async fetch(request, env, ctx) {
 		const url = new URL(request.url);
 		if (request.method === "OPTIONS" && url.pathname.startsWith("/api/")) {
 			return new Response(null, { status: 204, headers: corsHeaders });
@@ -333,12 +369,14 @@ export default {
 			}
 		}
 		if (url.pathname === "/api/image" || url.pathname === "/api/render") {
-			if (request.method === "POST") return handlePostImage(request, url);
-			if (request.method === "GET") return handleGetImage(url);
+			if (request.method === "POST") return handlePostImage(request, url, env);
+			if (request.method === "GET") return handleGetImage(request, url, env);
 		}
 		if (request.method === "GET" && url.pathname === "/favicon.ico") {
 			return new Response(null, { status: 204 });
 		}
+		const limited = await enforceRateLimit(env.RENDER_LIMITER, request, "mcp");
+		if (limited) return limited;
 		return handler(request, env, ctx);
 	},
-} satisfies ExportedHandler;
+} satisfies ExportedHandler<Env>;
