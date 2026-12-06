@@ -2,6 +2,17 @@ import { createMcpHandler } from "agents/mcp/server";
 import { Effect, Result } from "effect";
 
 import {
+	AGENT_LINK_HEADER,
+	CONTENT_SIGNAL,
+	agentMarkdownHome,
+	apiCatalog,
+	mcpServerCard,
+	openApiSpec,
+	prefersMarkdown,
+	robotsTxt,
+	sitemapXml,
+} from "./agent.ts";
+import {
 	DESIGN_IDS,
 	FONT_IDS,
 	LANGUAGE_IDS,
@@ -19,11 +30,6 @@ import { createServer } from "./server.ts";
 
 const handler = createMcpHandler(createServer);
 
-const htmlHeaders = {
-	"content-type": "text/html; charset=utf-8",
-	"cache-control": "public, max-age=60",
-};
-
 const corsHeaders = {
 	"access-control-allow-origin": "*",
 	"access-control-allow-methods": "GET, POST, OPTIONS",
@@ -31,9 +37,34 @@ const corsHeaders = {
 	"access-control-expose-headers": "x-image-width, x-image-height, content-disposition",
 };
 
+const htmlHeaders = {
+	"content-type": "text/html; charset=utf-8",
+	"cache-control": "public, max-age=60",
+	vary: "Accept",
+	link: AGENT_LINK_HEADER,
+	"content-signal": CONTENT_SIGNAL,
+};
+
+const markdownResponse = (headOnly = false) => {
+	const { markdown, tokens } = agentMarkdownHome();
+	return new Response(headOnly ? null : markdown, {
+		status: 200,
+		headers: {
+			"content-type": "text/markdown; charset=utf-8",
+			"cache-control": "public, max-age=300",
+			vary: "Accept",
+			link: AGENT_LINK_HEADER,
+			"content-signal": CONTENT_SIGNAL,
+			"x-markdown-tokens": String(tokens),
+			...corsHeaders,
+		},
+	});
+};
+
 const llmsHeaders = {
-	"content-type": "text/plain; charset=utf-8",
+	"content-type": "text/markdown; charset=utf-8",
 	"cache-control": "public, max-age=300",
+	"content-signal": CONTENT_SIGNAL,
 	...corsHeaders,
 };
 
@@ -228,11 +259,62 @@ export default {
 		if (request.method === "OPTIONS" && url.pathname.startsWith("/api/")) {
 			return new Response(null, { status: 204, headers: corsHeaders });
 		}
-		if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {
-			return new Response(homepage(), { headers: htmlHeaders });
+		if (
+			(request.method === "GET" || request.method === "HEAD") &&
+			(url.pathname === "/" || url.pathname === "/index.html")
+		) {
+			const headOnly = request.method === "HEAD";
+			if (prefersMarkdown(request.headers.get("accept"))) {
+				return markdownResponse(headOnly);
+			}
+			return new Response(headOnly ? null : homepage(), { headers: htmlHeaders });
+		}
+		if ((request.method === "GET" || request.method === "HEAD") && url.pathname === "/index.md") {
+			return markdownResponse(request.method === "HEAD");
 		}
 		if (request.method === "GET" && url.pathname === "/llms.txt") {
-			return new Response(llmsTxt(), { headers: llmsHeaders });
+			const text = llmsTxt();
+			return new Response(text, {
+				headers: {
+					...llmsHeaders,
+					"x-markdown-tokens": String(Math.max(1, Math.ceil(text.length / 4))),
+				},
+			});
+		}
+		if (request.method === "GET" && url.pathname === "/robots.txt") {
+			return new Response(robotsTxt(), {
+				headers: {
+					"content-type": "text/plain; charset=utf-8",
+					"cache-control": "public, max-age=3600",
+				},
+			});
+		}
+		if (request.method === "GET" && url.pathname === "/sitemap.xml") {
+			return new Response(sitemapXml(), {
+				headers: {
+					"content-type": "application/xml; charset=utf-8",
+					"cache-control": "public, max-age=3600",
+				},
+			});
+		}
+		if (request.method === "GET" && url.pathname === "/.well-known/api-catalog") {
+			return new Response(JSON.stringify(apiCatalog(), null, 2), {
+				headers: {
+					"content-type": "application/linkset+json; charset=utf-8",
+					"cache-control": "public, max-age=300",
+					...corsHeaders,
+				},
+			});
+		}
+		if (request.method === "GET" && url.pathname === "/.well-known/mcp/server-card.json") {
+			return Response.json(mcpServerCard(), {
+				headers: { "cache-control": "public, max-age=300", ...corsHeaders },
+			});
+		}
+		if (request.method === "GET" && url.pathname === "/openapi.json") {
+			return Response.json(openApiSpec(), {
+				headers: { "cache-control": "public, max-age=300", ...corsHeaders },
+			});
 		}
 		if (request.method === "GET" && url.pathname === "/api/options") {
 			return handleOptions();

@@ -132,6 +132,9 @@ export const homepage = () => `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>code-image — Code to PNG Studio &amp; MCP</title>
 <meta name="description" content="Paste code, pick from 20 procedural scenes, 30 themes, and 10 fonts, and download PNGs directly — or connect the HTTP MCP at ${endpoint}.">
+<link rel="alternate" type="text/markdown" href="/llms.txt" title="Markdown documentation for AI agents">
+<link rel="api-catalog" href="/.well-known/api-catalog" type="application/linkset+json">
+<link rel="service-desc" href="/openapi.json" type="application/openapi+json">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111'/%3E%3Cpath d='M8 12h16M8 16h10M8 20h13' stroke='%23eee' stroke-width='1.5'/%3E%3C/svg%3E">
 <style>
 ${fontFacesCss}
@@ -569,7 +572,7 @@ footer a { font-family: var(--mono); }
         <button type="button" data-copy>copy</button>
         <pre>${getApiExample}</pre>
       </div>
-      <p style="margin-top:10px"><code>GET /api/options</code> returns all scenes, themes, fonts, languages, designs, defaults, and limits as JSON.</p>
+      <p style="margin-top:10px">Agent-first: send <code>Accept: text/markdown</code> to <code>/</code> for Markdown, or read <a href="/openapi.json"><code>/openapi.json</code></a>, <a href="/.well-known/api-catalog"><code>/.well-known/api-catalog</code></a>, and <a href="/.well-known/mcp/server-card.json"><code>/.well-known/mcp/server-card.json</code></a>.</p>
     </div>
   </div>
 </section>
@@ -1048,6 +1051,44 @@ footer a { font-family: var(--mono); }
   readHash();
   syncFieldStates();
   renderPreview();
+
+  if (typeof navigator !== "undefined" && navigator.modelContext && typeof navigator.modelContext.registerTool === "function") {
+    try {
+      navigator.modelContext.registerTool({
+        name: "preview_code_image",
+        description: "Update the live code-image studio with code, scene/theme, font, fontSize, language, and lineNumbers.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            code: { type: "string" },
+            scene: { type: "string" },
+            theme: { type: "string" },
+            font: { type: "string" },
+            fontSize: { type: "integer" },
+            language: { type: "string" },
+            lineNumbers: { type: "boolean" },
+            title: { type: "string" },
+          },
+        },
+        execute: async (args) => {
+          if (typeof args.code === "string") codeInput.value = args.code;
+          if (typeof args.scene === "string" && styleSelect.querySelector('option[value="scene:' + args.scene + '"]')) {
+            styleSelect.value = "scene:" + args.scene;
+            applyStyleDefaults();
+          } else if (typeof args.theme === "string" && styleSelect.querySelector('option[value="theme:' + args.theme + '"]')) {
+            styleSelect.value = "theme:" + args.theme;
+          }
+          if (typeof args.font === "string" && fontSelect.querySelector('option[value="' + args.font + '"]')) fontSelect.value = args.font;
+          if (typeof args.fontSize === "number" && fontSizeSelect.querySelector('option[value="' + args.fontSize + '"]')) fontSizeSelect.value = String(args.fontSize);
+          if (typeof args.language === "string" && langSelect.querySelector('option[value="' + args.language + '"]')) langSelect.value = args.language;
+          if (typeof args.lineNumbers === "boolean") lineNumbersToggle.checked = args.lineNumbers;
+          if (typeof args.title === "string") titleInput.value = args.title;
+          await renderPreview();
+          return { ok: true, apiUrl: location.origin + "/api/image", shareUrl: location.href };
+        },
+      });
+    } catch {}
+  }
 })();
 </script>
 </body>

@@ -27,9 +27,12 @@ export const llmsTxt = (): string => {
 
 > Turn source code into styled PNG or SVG images over HTTP or MCP. No authentication or API key required.
 
-- Homepage & Live Studio: ${ORIGIN}/
+- Homepage & Live Studio: ${ORIGIN}/ (send \`Accept: text/markdown\` to receive Markdown directly)
 - Public Image API: ${ORIGIN}/api/image (POST JSON or GET query params)
 - Public Options Discovery: ${ORIGIN}/api/options (GET JSON)
+- OpenAPI 3.1 Spec: ${ORIGIN}/openapi.json
+- API Catalog (RFC 9727): ${ORIGIN}/.well-known/api-catalog
+- MCP Server Card: ${ORIGIN}/.well-known/mcp/server-card.json
 - Streamable HTTP MCP: ${ORIGIN}/mcp
 - Documentation for LLMs: ${ORIGIN}/llms.txt
 

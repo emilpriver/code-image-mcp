@@ -228,8 +228,9 @@ it("highlights new ray.so languages via POST /api/render?format=svg", async () =
 it("serves /llms.txt with API, MCP, scenes, fonts, and languages docs", async () => {
 	const res = await SELF.fetch("https://example.com/llms.txt");
 	expect(res.status).toBe(200);
-	expect(res.headers.get("content-type")).toContain("text/plain");
+	expect(res.headers.get("content-type")).toContain("text/markdown");
 	expect(res.headers.get("access-control-allow-origin")).toBe("*");
+	expect(Number(res.headers.get("x-markdown-tokens"))).toBeGreaterThan(100);
 	const text = await res.text();
 	expect(text).toContain("https://code-image.priver.dev/api/image");
 	expect(text).toContain("https://code-image.priver.dev/mcp");
@@ -238,6 +239,61 @@ it("serves /llms.txt with API, MCP, scenes, fonts, and languages docs", async ()
 	expect(text).toContain("`pcb`");
 	expect(text).toContain("`geist`");
 	expect(text).toContain("zig (Zig)");
+});
+
+it("negotiates Markdown for agents on / and serves well-known discovery files", async () => {
+	const md = await SELF.fetch("https://example.com/", {
+		headers: { accept: "text/markdown, text/html;q=0.8" },
+	});
+	expect(md.status).toBe(200);
+	expect(md.headers.get("content-type")).toContain("text/markdown");
+	expect(md.headers.get("vary")).toContain("Accept");
+	expect(md.headers.get("link")).toContain("/.well-known/api-catalog");
+	expect(md.headers.get("content-signal")).toContain("ai-input=yes");
+	expect(Number(md.headers.get("x-markdown-tokens"))).toBeGreaterThan(100);
+	const mdText = await md.text();
+	expect(mdText.startsWith("---\n")).toBe(true);
+	expect(mdText).toContain("# code-image");
+
+	const browser = await SELF.fetch("https://example.com/", {
+		headers: { accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" },
+	});
+	expect(browser.status).toBe(200);
+	expect(browser.headers.get("content-type")).toContain("text/html");
+	expect(browser.headers.get("vary")).toContain("Accept");
+	expect(browser.headers.get("link")).toContain("/llms.txt");
+
+	const indexMd = await SELF.fetch("https://example.com/index.md");
+	expect(indexMd.status).toBe(200);
+	expect(indexMd.headers.get("content-type")).toContain("text/markdown");
+
+	const robots = await SELF.fetch("https://example.com/robots.txt");
+	expect(robots.status).toBe(200);
+	expect(await robots.text()).toContain("Content-Signal:");
+
+	const sitemap = await SELF.fetch("https://example.com/sitemap.xml");
+	expect(sitemap.status).toBe(200);
+	expect(await sitemap.text()).toContain("<urlset");
+
+	const catalog = await SELF.fetch("https://example.com/.well-known/api-catalog");
+	expect(catalog.status).toBe(200);
+	expect(catalog.headers.get("content-type")).toContain("application/linkset+json");
+	const catalogJson = (await catalog.json()) as { readonly linkset: readonly unknown[] };
+	expect(catalogJson.linkset.length).toBe(2);
+
+	const card = await SELF.fetch("https://example.com/.well-known/mcp/server-card.json");
+	expect(card.status).toBe(200);
+	const cardJson = (await card.json()) as {
+		readonly transport: { readonly type: string };
+		readonly tools: readonly unknown[];
+	};
+	expect(cardJson.transport.type).toBe("streamable-http");
+	expect(cardJson.tools.length).toBe(4);
+
+	const openapi = await SELF.fetch("https://example.com/openapi.json");
+	expect(openapi.status).toBe(200);
+	const spec = (await openapi.json()) as { readonly openapi: string };
+	expect(spec.openapi).toBe("3.1.0");
 });
 
 it("serves public POST and GET /api/image, /api/options, and CORS preflight", async () => {
