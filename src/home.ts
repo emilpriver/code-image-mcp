@@ -130,8 +130,8 @@ export const homepage = () => `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>code-image — Code to PNG Studio &amp; MCP</title>
-<meta name="description" content="Paste code, pick from 20 procedural scenes, 30 themes, and 10 fonts, and download PNGs directly — or connect the HTTP MCP at ${endpoint}.">
+<title>code-image — Code to PNG Studio, API &amp; MCP</title>
+<meta name="description" content="Photoshop-style code-to-image studio: click or paste code directly into the image, pick from 20 scenes, 30 themes, 10 fonts, and 61 languages, download PNGs, or use the public API &amp; MCP.">
 <link rel="alternate" type="text/markdown" href="/llms.txt" title="Markdown documentation for AI agents">
 <link rel="api-catalog" href="/.well-known/api-catalog" type="application/linkset+json">
 <link rel="service-desc" href="/openapi.json" type="application/openapi+json">
@@ -140,153 +140,110 @@ export const homepage = () => `<!doctype html>
 ${fontFacesCss}
 :root {
   color-scheme: light dark;
-  --bg: #fafafa;
+  --bg: #f5f5f6;
+  --canvas: #ebebee;
   --surface: #ffffff;
-  --surface-2: #f3f3f4;
+  --surface-2: #f1f1f3;
   --ink: #171717;
-  --muted: #5c5c60;
-  --line: #e4e4e7;
-  --code: #141416;
+  --muted: #5c5c63;
+  --line: #e2e2e7;
+  --code: #131316;
   --code-ink: #f4f4f5;
   --accent: #171717;
   --accent-ink: #ffffff;
+  --ring: rgba(59, 130, 246, 0.55);
   --danger: #dc2626;
   --sans: ui-sans-serif, system-ui, -apple-system, sans-serif;
   --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0c0c0e;
-    --surface: #141417;
-    --surface-2: #1c1c21;
+    --bg: #0b0b0d;
+    --canvas: #09090b;
+    --surface: #131316;
+    --surface-2: #1b1b20;
     --ink: #f2f2f4;
-    --muted: #9898a0;
-    --line: #27272d;
-    --code: #0a0a0c;
+    --muted: #8e8e98;
+    --line: #24242b;
+    --code: #0c0c0f;
     --code-ink: #eeeef0;
     --accent: #f4f4f5;
-    --accent-ink: #0c0c0e;
+    --accent-ink: #0b0b0d;
+    --ring: rgba(96, 165, 250, 0.55);
     --danger: #f87171;
   }
 }
 * { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
 body {
-  margin: 0;
   background: var(--bg);
   color: var(--ink);
   font-family: var(--sans);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.5;
 }
 a { color: inherit; }
 img { max-width: 100%; height: auto; display: block; }
 code, pre, textarea, select, input { font-family: var(--mono); }
-.wrap { width: min(920px, calc(100% - 32px)); margin: 0 auto; padding: 24px 0 80px; }
-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 18px;
-  border-bottom: 1px solid var(--line);
-}
-h1 { margin: 0; font-family: var(--mono); font-size: 16px; font-weight: 600; }
-.lead { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; }
-.lead a { font-family: var(--mono); font-size: 12.5px; }
-nav { display: flex; flex-wrap: wrap; gap: 14px; font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
-nav a { text-decoration: none; }
-nav a:hover { color: var(--ink); }
 
-/* Studio */
-.studio { margin-top: 22px; display: flex; flex-direction: column; gap: 14px; }
-.stage {
-  position: relative;
-  min-height: 220px;
-  padding: 18px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background:
-    radial-gradient(circle at 1px 1px, var(--line) 1px, transparent 0) 0 0 / 18px 18px,
-    var(--surface);
+/* Top Photoshop-style Editor Bar */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: 52px;
+  padding: 0 18px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-}
-.stage-canvas {
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-.stage-canvas img,
-.stage-canvas svg {
-  max-width: 100%;
-  max-height: 520px;
-  width: auto;
-  height: auto;
-  display: block;
-  border-radius: 8px;
-  transition: opacity 0.12s ease;
-}
-.stage.loading .stage-canvas { opacity: 0.72; }
-.style-row { display: flex; gap: 6px; align-items: stretch; }
-.style-row select { flex: 1; min-width: 0; }
-.icon-btn {
-  appearance: none;
-  border: 1px solid var(--line);
-  background: var(--bg);
-  color: var(--ink);
-  font-family: var(--mono);
-  font-size: 13px;
-  padding: 0 10px;
-  border-radius: 7px;
-  cursor: pointer;
-}
-.icon-btn:hover { background: var(--surface-2); }
-.stage-meta {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  width: 100%;
-  gap: 8px;
-  font-family: var(--mono);
-  font-size: 11.5px;
-  color: var(--muted);
+  gap: 14px;
 }
-.stage-error {
-  display: none;
-  width: 100%;
-  padding: 8px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--danger);
-  color: var(--danger);
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+}
+.brand {
+  font-family: var(--mono);
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.topbar nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   font-family: var(--mono);
   font-size: 12px;
+  color: var(--muted);
 }
-.stage-error.visible { display: block; }
-
-.actions {
+.topbar nav a { text-decoration: none; }
+.topbar nav a:hover { color: var(--ink); }
+.topbar-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
 }
 .btn {
   appearance: none;
   border: 1px solid var(--line);
-  background: var(--surface);
+  background: var(--surface-2);
   color: var(--ink);
   font-family: var(--mono);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
-  padding: 8px 14px;
-  border-radius: 8px;
+  padding: 6px 11px;
+  border-radius: 7px;
   cursor: pointer;
+  white-space: nowrap;
 }
-.btn:hover { background: var(--surface-2); }
+.btn:hover { border-color: var(--muted); }
 .btn:disabled { opacity: 0.5; cursor: progress; }
 .btn.primary {
   background: var(--accent);
@@ -295,30 +252,193 @@ nav a:hover { color: var(--ink); }
 }
 .btn.primary:hover { opacity: 0.9; }
 
-.panel {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-  padding: 14px;
+/* Photoshop-style Split Workspace */
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  min-height: 680px;
+  border-bottom: 1px solid var(--line);
+}
+.canvas-pane {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  min-width: 0;
+  background:
+    radial-gradient(circle at 1px 1px, var(--line) 1px, transparent 0) 0 0 / 20px 20px,
+    var(--canvas);
 }
-.controls {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+.canvas-pane.drag-over::after {
+  content: "Drop code file to render";
+  position: absolute;
+  inset: 14px;
+  border-radius: 12px;
+  border: 2px dashed var(--ring);
+  background: rgba(11, 11, 13, 0.72);
+  color: #fff;
+  font-family: var(--mono);
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 25;
+  pointer-events: none;
+}
+.stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 28px 18px;
+  gap: 12px;
+  position: relative;
+  min-width: 0;
+}
+.artboard {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+  border-radius: 10px;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.35);
+  outline: none;
+}
+.artboard:focus-within {
+  box-shadow: 0 0 0 2px var(--ring), 0 22px 60px rgba(0, 0, 0, 0.42);
+}
+.stage-canvas {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  max-width: 100%;
+}
+.stage-canvas img,
+.stage-canvas svg {
+  max-width: 100%;
+  max-height: 580px;
+  width: auto;
+  height: auto;
+  display: block;
+  border-radius: 10px;
+  transition: opacity 0.1s ease;
+}
+.stage.loading .stage-canvas { opacity: 0.78; }
+
+/* Direct in-image transparent editor overlay */
+#directCode {
+  position: absolute;
+  z-index: 5;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: #ffffff;
+  white-space: pre;
+  word-wrap: normal;
+  tab-size: 2;
+  cursor: text;
+  box-sizing: border-box;
+}
+#directCode.light-caret {
+  caret-color: #111111;
+}
+#directCode::selection {
+  background: rgba(96, 165, 250, 0.34);
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+.canvas-toast {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-6px);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  z-index: 20;
+}
+.canvas-toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+.stage-error {
+  display: none;
+  max-width: 680px;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--danger);
+  background: var(--surface);
+  color: var(--danger);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.stage-error.visible { display: block; }
+.canvas-bar {
+  padding: 9px 18px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.canvas-hint {
+  color: var(--muted);
+  opacity: 0.9;
+}
+
+/* Right Inspector Panel */
+.inspector {
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+}
+.insp-group {
+  padding: 13px 15px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
   gap: 10px;
 }
-@media (max-width: 760px) { .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 440px) { .controls { grid-template-columns: 1fr; } }
-.field { display: flex; flex-direction: column; gap: 4px; }
-.field.wide { grid-column: span 2; }
-@media (max-width: 440px) { .field.wide { grid-column: span 1; } }
+.insp-group:last-child { border-bottom: 0; flex: 1; }
+.insp-title {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.insp-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .field label {
   font-family: var(--mono);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: 10.5px;
   color: var(--muted);
 }
 .field select,
@@ -327,61 +447,67 @@ nav a:hover { color: var(--ink); }
   border: 1px solid var(--line);
   background: var(--bg);
   color: var(--ink);
-  border-radius: 7px;
-  padding: 7px 9px;
-  font-size: 12.5px;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 12px;
 }
-.field.dimmed { opacity: 0.45; }
-
+.field.dimmed { opacity: 0.42; }
+.style-row { display: flex; gap: 5px; align-items: stretch; }
+.style-row select { flex: 1; min-width: 0; }
+.icon-btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  padding: 0 9px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.icon-btn:hover { background: var(--surface-2); }
 .toggles {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
 }
 .toggle {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
+  gap: 5px;
+  padding: 4px 9px;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--bg);
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 11.5px;
   cursor: pointer;
   user-select: none;
 }
 .toggle input { margin: 0; accent-color: var(--accent); }
-
-.editor-wrap { display: flex; flex-direction: column; gap: 6px; }
-.editor-wrap label {
-  font-family: var(--mono);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-}
 #codeInput {
   width: 100%;
-  min-height: 156px;
+  min-height: 148px;
+  flex: 1;
   resize: vertical;
-  padding: 12px 14px;
-  border-radius: 8px;
+  padding: 10px 11px;
+  border-radius: 7px;
   border: 1px solid var(--line);
   background: var(--code);
   color: var(--code-ink);
-  font-size: 13px;
-  line-height: 1.55;
+  font-size: 12px;
+  line-height: 1.5;
   tab-size: 2;
 }
 
-/* Docs & gallery */
+/* Docs & Gallery below workspace */
+.docs { width: min(1160px, calc(100% - 36px)); margin: 0 auto; padding: 12px 0 80px; }
 h2 {
-  margin: 42px 0 10px;
+  margin: 44px 0 10px;
   font-family: var(--mono);
   font-size: 12px;
   font-weight: 500;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -390,7 +516,6 @@ h2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
 }
-@media (max-width: 680px) { .docs-grid { grid-template-columns: 1fr; } }
 .block { margin: 0 0 14px; }
 .block h3 { margin: 0 0 4px; font-family: var(--mono); font-size: 13px; font-weight: 500; }
 .block p { margin: 0 0 8px; color: var(--muted); font-size: 13.5px; }
@@ -421,10 +546,10 @@ pre {
 .tools { margin: 0; }
 .tools div { padding: 10px 0; border-top: 1px solid var(--line); }
 .tools code { font-size: 13px; }
-.tools p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+.tools p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
 .meta { margin: 0 0 12px; color: var(--muted); font-size: 13.5px; }
 .meta code { color: var(--ink); font-size: 12.5px; }
-.shots, .themes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+.shots, .themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 12px; }
 figure { margin: 0; }
 figure[data-pick-style], figure[data-pick-design] { cursor: pointer; }
 figure[data-pick-style] img, figure[data-pick-design] img {
@@ -447,50 +572,74 @@ summary {
 }
 footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
 footer a { font-family: var(--mono); }
-@media (max-width: 640px) {
+
+@media (max-width: 980px) {
+  .workspace { grid-template-columns: 1fr; min-height: auto; }
+  .stage { padding: 18px 14px 14px; }
+  .stage-canvas img, .stage-canvas svg { max-height: 460px; }
+  .inspector {
+    position: static;
+    max-height: none;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .shots, .themes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .topbar { height: auto; padding: 10px 14px; flex-wrap: wrap; }
+  .topbar nav { display: none; }
+  .topbar-actions { width: 100%; overflow-x: auto; }
+  .docs-grid { grid-template-columns: 1fr; }
   .shots, .themes { grid-template-columns: 1fr; }
+  .canvas-hint { display: none; }
 }
 </style>
 </head>
 <body>
-<div class="wrap">
-<header>
-  <div>
-    <h1>code-image</h1>
-    <p class="lead">Paste code, preview live, download PNG — or connect the HTTP MCP at <a href="${endpoint}">${endpoint}</a></p>
+
+<header class="topbar">
+  <div class="topbar-left">
+    <a class="brand" href="#studio">code-image</a>
+    <nav>
+      <a href="#studio">studio</a>
+      <a href="#api">api</a>
+      <a href="#connect">mcp</a>
+      <a href="#tools">tools</a>
+      <a href="#scenes">scenes</a>
+      <a href="/llms.txt">llms.txt</a>
+    </nav>
   </div>
-  <nav>
-    <a href="#studio">studio</a>
-    <a href="#api">api</a>
-    <a href="#connect">mcp</a>
-    <a href="#tools">tools</a>
-    <a href="#scenes">scenes</a>
-    <a href="/llms.txt">llms.txt</a>
-  </nav>
+  <div class="topbar-actions">
+    <button type="button" class="btn" id="shareBtn">Share</button>
+    <button type="button" class="btn" id="copyMcpBtn">MCP JSON</button>
+    <button type="button" class="btn" id="copyImgBtn">Copy PNG</button>
+    <button type="button" class="btn primary" id="downloadBtn">Download PNG</button>
+  </div>
 </header>
 
-<section id="studio" class="studio">
-  <div class="stage" id="stage">
-    <div class="stage-canvas" id="previewCanvas">
-      <img id="previewImg" src="/examples/scene-aurora.png" alt="Live code image preview">
+<section id="studio" class="workspace">
+  <div class="canvas-pane" id="canvasPane">
+    <div class="canvas-toast" id="canvasToast"></div>
+    <div class="stage" id="stage">
+      <div class="artboard" id="artboard" tabindex="0" aria-label="Interactive code image canvas — click to edit or paste code">
+        <div class="stage-canvas" id="previewCanvas">
+          <img id="previewImg" src="/examples/scene-aurora.png" alt="Live code image preview">
+        </div>
+        <textarea id="directCode" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="Edit or paste code directly in the image">${escapeXml(defaultCode)}</textarea>
+      </div>
+      <div class="stage-error" id="stageError"></div>
     </div>
-    <div class="stage-error" id="stageError"></div>
-    <div class="stage-meta">
-      <span id="stageStatus">live · scene:aurora · JetBrains Mono</span>
-      <span id="stageDims">1520×680</span>
+    <div class="canvas-bar">
+      <span id="stageStatus">live · scene:aurora · JetBrains Mono 16px</span>
+      <span class="canvas-hint">click code to type · ⌘V / Ctrl+V anywhere to paste · drop a file</span>
+      <span id="stageDims">1520×680 (2x export)</span>
     </div>
   </div>
 
-  <div class="actions">
-    <button type="button" class="btn primary" id="downloadBtn">Download PNG</button>
-    <button type="button" class="btn" id="copyImgBtn">Copy Image</button>
-    <button type="button" class="btn" id="copyMcpBtn">Copy MCP JSON</button>
-    <button type="button" class="btn" id="shareBtn">Copy Share Link</button>
-  </div>
-
-  <div class="panel">
-    <div class="controls">
-      <div class="field wide">
+  <aside class="inspector" aria-label="Inspector controls">
+    <div class="insp-group">
+      <div class="insp-title"><span>Appearance</span></div>
+      <div class="field">
         <label for="styleSelect">Theme / Scene</label>
         <div class="style-row">
           <select id="styleSelect">${styleOptions}</select>
@@ -498,61 +647,77 @@ footer a { font-family: var(--mono); }
           <button type="button" class="icon-btn" id="nextStyleBtn" title="Next theme or scene">→</button>
         </div>
       </div>
-      <div class="field">
-        <label for="fontSelect">Font</label>
-        <select id="fontSelect">${fontOptions}</select>
+      <div class="insp-row">
+        <div class="field" id="designField">
+          <label for="designSelect">Window Frame</label>
+          <select id="designSelect">${designOptions}</select>
+        </div>
+        <div class="field" id="paletteField">
+          <label for="paletteSelect">Syntax Palette</label>
+          <select id="paletteSelect">${paletteOverrideOptions}</select>
+        </div>
       </div>
-      <div class="field">
-        <label for="fontSizeSelect">Font Size</label>
-        <select id="fontSizeSelect">${fontSizeOptions}</select>
+      <div class="toggles">
+        <label class="toggle"><input type="checkbox" id="darkModeToggle" checked> Dark</label>
+        <label class="toggle"><input type="checkbox" id="bgToggle" checked> Backdrop</label>
+        <label class="toggle"><input type="checkbox" id="lineNumbersToggle" checked> Line #</label>
+      </div>
+    </div>
+
+    <div class="insp-group">
+      <div class="insp-title"><span>Typography</span></div>
+      <div class="insp-row">
+        <div class="field">
+          <label for="fontSelect">Font</label>
+          <select id="fontSelect">${fontOptions}</select>
+        </div>
+        <div class="field">
+          <label for="fontSizeSelect">Size</label>
+          <select id="fontSizeSelect">${fontSizeOptions}</select>
+        </div>
       </div>
       <div class="field">
         <label for="langSelect">Language</label>
         <select id="langSelect">${langOptions}</select>
       </div>
-      <div class="field" id="designField">
-        <label for="designSelect">Window Frame</label>
-        <select id="designSelect">${designOptions}</select>
+    </div>
+
+    <div class="insp-group">
+      <div class="insp-title"><span>Layout &amp; Export</span></div>
+      <div class="insp-row">
+        <div class="field">
+          <label for="paddingSelect">Padding</label>
+          <select id="paddingSelect">${paddingOptions}</select>
+        </div>
+        <div class="field">
+          <label for="scaleSelect">Export Scale</label>
+          <select id="scaleSelect">
+            <option value="2" selected>2x</option>
+            <option value="4">4x</option>
+            <option value="6">6x</option>
+          </select>
+        </div>
       </div>
-      <div class="field" id="paletteField">
-        <label for="paletteSelect">Syntax Palette</label>
-        <select id="paletteSelect">${paletteOverrideOptions}</select>
-      </div>
-      <div class="field">
-        <label for="paddingSelect">Padding</label>
-        <select id="paddingSelect">${paddingOptions}</select>
-      </div>
-      <div class="field">
-        <label for="scaleSelect">Export Scale</label>
-        <select id="scaleSelect">
-          <option value="2" selected>2x</option>
-          <option value="4">4x</option>
-          <option value="6">6x</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="titleInput">Window Title</label>
-        <input id="titleInput" type="text" value="render.ts" maxlength="80" placeholder="render.ts">
-      </div>
-      <div class="field wide">
-        <label for="focusInput">Focus Lines (optional)</label>
-        <input id="focusInput" type="text" value="" placeholder="e.g. 3,4 or 2-5">
+      <div class="insp-row">
+        <div class="field">
+          <label for="titleInput">Window Title</label>
+          <input id="titleInput" type="text" value="render.ts" maxlength="80" placeholder="render.ts">
+        </div>
+        <div class="field">
+          <label for="focusInput">Focus Lines</label>
+          <input id="focusInput" type="text" value="" placeholder="3,4 or 2-5">
+        </div>
       </div>
     </div>
 
-    <div class="toggles">
-      <label class="toggle"><input type="checkbox" id="darkModeToggle" checked> Dark mode</label>
-      <label class="toggle"><input type="checkbox" id="bgToggle" checked> Background</label>
-      <label class="toggle"><input type="checkbox" id="lineNumbersToggle" checked> Line numbers</label>
+    <div class="insp-group">
+      <div class="insp-title"><span>Source Code</span><button type="button" class="icon-btn" id="pasteBtn" style="font-size:11px;padding:2px 8px">Paste</button></div>
+      <textarea id="codeInput" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="Source code">${escapeXml(defaultCode)}</textarea>
     </div>
-
-    <div class="editor-wrap">
-      <label for="codeInput">Code</label>
-      <textarea id="codeInput" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off">${escapeXml(defaultCode)}</textarea>
-    </div>
-  </div>
+  </aside>
 </section>
 
+<div class="docs">
 <section id="api">
   <h2>public api &amp; llms.txt</h2>
   <p class="meta">Send code and styling instructions to <code>POST /api/image</code> or <code>GET /api/image</code> and get a <code>PNG</code> or <code>SVG</code> back. CORS enabled, no token. Read <a href="/llms.txt"><code>/llms.txt</code></a> for the full agent guide or <code>GET /api/options</code> for all valid values.</p>
@@ -700,9 +865,28 @@ footer a { font-family: var(--mono); }
 (() => {
   const SCENE_DEFAULTS = ${sceneDefaultsJson};
   const FONT_FAMILIES = ${fontFamiliesJson};
+  const EXT_LANG = {
+    ts: "typescript", mts: "typescript", cts: "typescript", tsx: "tsx",
+    js: "javascript", mjs: "javascript", cjs: "javascript", jsx: "jsx",
+    py: "python", rs: "rust", go: "go", rb: "ruby", php: "php", java: "java",
+    kt: "kotlin", swift: "swift", dart: "dart", cs: "csharp", cpp: "cpp", cc: "cpp",
+    c: "cpp", h: "cpp", zig: "zig", v: "v", ex: "elixir", exs: "elixir", erl: "erlang",
+    gleam: "gleam", hs: "haskell", ml: "ocaml", clj: "clojure", lisp: "lisp", lua: "lua",
+    jl: "julia", r: "r", m: "objectivec", scala: "scala", sol: "solidity", move: "move",
+    nix: "nix", tf: "hcl", hcl: "hcl", gql: "graphql", graphql: "graphql", prisma: "prisma",
+    sql: "sql", sh: "shell", bash: "shell", zsh: "shell", ps1: "powershell",
+    html: "html", css: "css", scss: "scss", xml: "xml", svg: "xml", json: "json",
+    yml: "yaml", yaml: "yaml", toml: "toml", md: "markdown", diff: "diff", patch: "diff",
+    astro: "astro", svelte: "svelte", vue: "vue", erb: "erb", liquid: "liquid", tex: "latex",
+    dockerfile: "dockerfile", elm: "elm", cr: "crystal", cedar: "cedar",
+  };
   const el = (id) => document.getElementById(id);
+  const canvasPane = el("canvasPane");
+  const canvasToast = el("canvasToast");
   const stage = el("stage");
+  const artboard = el("artboard");
   const previewCanvas = el("previewCanvas");
+  const directCode = el("directCode");
   const stageError = el("stageError");
   const stageStatus = el("stageStatus");
   const stageDims = el("stageDims");
@@ -724,15 +908,54 @@ footer a { font-family: var(--mono); }
   const bgToggle = el("bgToggle");
   const lineNumbersToggle = el("lineNumbersToggle");
   const codeInput = el("codeInput");
+  const pasteBtn = el("pasteBtn");
   const downloadBtn = el("downloadBtn");
   const copyImgBtn = el("copyImgBtn");
   const copyMcpBtn = el("copyMcpBtn");
   const shareBtn = el("shareBtn");
 
   let timer = null;
+  let toastTimer = null;
   let inFlight = false;
   let pendingRender = false;
   let loadedFonts = new Set();
+
+  const showToast = (msg) => {
+    canvasToast.textContent = msg;
+    canvasToast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => canvasToast.classList.remove("show"), 1600);
+  };
+
+  const setCode = (next, source) => {
+    if (source !== codeInput) codeInput.value = next;
+    if (source !== directCode) directCode.value = next;
+  };
+
+  const positionDirectEditor = () => {
+    const svg = previewCanvas.querySelector("svg");
+    if (!svg) return;
+    const box = svg.getAttribute("data-code-box");
+    const vb = svg.getAttribute("viewBox");
+    if (!box || !vb) return;
+    const [bx, by, bw, bh] = box.split(",").map(Number);
+    const vbParts = vb.split(/\\s+/).map(Number);
+    const vbW = vbParts[2] || 1;
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width) return;
+    const scale = rect.width / vbW;
+    const fs = Number(svg.getAttribute("data-font-size") || 16);
+    const lh = Number(svg.getAttribute("data-line-height") || 24);
+    const isDark = svg.getAttribute("data-dark") !== "0";
+    directCode.classList.toggle("light-caret", !isDark);
+    directCode.style.left = (bx * scale).toFixed(2) + "px";
+    directCode.style.top = (by * scale).toFixed(2) + "px";
+    directCode.style.width = (bw * scale).toFixed(2) + "px";
+    directCode.style.height = (bh * scale).toFixed(2) + "px";
+    directCode.style.fontSize = (fs * scale).toFixed(2) + "px";
+    directCode.style.lineHeight = (lh * scale).toFixed(2) + "px";
+    directCode.style.fontFamily = "'" + (FONT_FAMILIES[fontSelect.value] || "JetBrains Mono") + "', monospace";
+  };
 
   const parseFocusLines = (raw) => {
     const out = [];
@@ -832,7 +1055,7 @@ footer a { font-family: var(--mono); }
       if (state.dk !== undefined) darkModeToggle.checked = Boolean(state.dk);
       if (state.bg !== undefined) bgToggle.checked = Boolean(state.bg);
       if (state.ln !== undefined) lineNumbersToggle.checked = Boolean(state.ln);
-      if (typeof state.c === "string") codeInput.value = state.c;
+      if (typeof state.c === "string") setCode(state.c);
       return true;
     } catch {
       return false;
@@ -894,6 +1117,7 @@ footer a { font-family: var(--mono); }
         ensureFontLoaded(payload.font),
       ]);
       previewCanvas.innerHTML = svg;
+      positionDirectEditor();
       const w = Number(res.headers.get("x-image-width") || 0);
       const h = Number(res.headers.get("x-image-height") || 0);
       const label = payload.scene ? "scene:" + payload.scene : payload.design + " · " + payload.theme;
@@ -905,7 +1129,7 @@ footer a { font-family: var(--mono); }
       }
       writeHash();
     } catch (err) {
-      stageError.textContent = err instanceof Error ? err.message : "Could not reach /api/render.";
+      stageError.textContent = err instanceof Error ? err.message : "Could not reach /api/image.";
       stageError.classList.add("visible");
       stageStatus.textContent = "error";
     } finally {
@@ -924,6 +1148,87 @@ footer a { font-family: var(--mono); }
     }
   };
 
+  const handleTabKey = (node, e) => {
+    if (e.key !== "Tab") return;
+    e.preventDefault();
+    const start = node.selectionStart;
+    const end = node.selectionEnd;
+    const next = node.value.slice(0, start) + "  " + node.value.slice(end);
+    setCode(next);
+    node.selectionStart = node.selectionEnd = start + 2;
+    scheduleRender(35);
+  };
+
+  const applyPastedCode = (text, labelPrefix = "Pasted") => {
+    const cleaned = text.replace(/\\r\\n/g, "\\n").replace(/\\r/g, "\\n");
+    if (!cleaned.trim()) return;
+    setCode(cleaned);
+    const lines = cleaned.split("\\n").length;
+    showToast(labelPrefix + " " + lines + (lines === 1 ? " line" : " lines"));
+    scheduleRender(0);
+  };
+
+  directCode.addEventListener("input", () => {
+    setCode(directCode.value, directCode);
+    scheduleRender(45);
+  });
+  directCode.addEventListener("keydown", (e) => handleTabKey(directCode, e));
+
+  codeInput.addEventListener("input", () => {
+    setCode(codeInput.value, codeInput);
+    scheduleRender(45);
+  });
+  codeInput.addEventListener("keydown", (e) => handleTabKey(codeInput, e));
+
+  // Paste anywhere on the image / page (unless typing inside another input)
+  document.addEventListener("paste", (e) => {
+    const active = document.activeElement;
+    if (active === codeInput || active === directCode || active === titleInput || active === focusInput) return;
+    const text = e.clipboardData?.getData("text/plain");
+    if (!text) return;
+    e.preventDefault();
+    applyPastedCode(text);
+  });
+
+  // Click on artboard outside directCode focuses the direct editor
+  artboard.addEventListener("click", (e) => {
+    if (e.target !== directCode) directCode.focus();
+  });
+
+  // Quick Paste button in sidebar
+  pasteBtn.addEventListener("click", async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text) applyPastedCode(text);
+    } catch {
+      directCode.focus();
+      showToast("Press ⌘V / Ctrl+V to paste");
+    }
+  });
+
+  // Drag and drop a code file directly onto the image canvas
+  const setDrag = (on) => canvasPane.classList.toggle("drag-over", on);
+  canvasPane.addEventListener("dragover", (e) => { e.preventDefault(); setDrag(true); });
+  canvasPane.addEventListener("dragleave", (e) => { if (e.target === canvasPane) setDrag(false); });
+  canvasPane.addEventListener("drop", async (e) => {
+    e.preventDefault();
+    setDrag(false);
+    const file = e.dataTransfer?.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    titleInput.value = file.name.slice(0, 80);
+    const lower = file.name.toLowerCase();
+    const ext = lower === "dockerfile" ? "dockerfile" : lower.split(".").pop() || "";
+    const lang = EXT_LANG[ext];
+    if (lang && langSelect.querySelector('option[value="' + lang + '"]')) langSelect.value = lang;
+    applyPastedCode(text, "Loaded " + file.name + " ·");
+  });
+
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(() => positionDirectEditor()).observe(previewCanvas);
+  }
+  window.addEventListener("resize", positionDirectEditor);
+
   const stepStyle = (delta) => {
     const opts = Array.from(styleSelect.options);
     const idx = opts.findIndex((o) => o.value === styleSelect.value);
@@ -937,14 +1242,8 @@ footer a { font-family: var(--mono); }
   prevStyleBtn.addEventListener("click", () => stepStyle(-1));
   nextStyleBtn.addEventListener("click", () => stepStyle(1));
 
-  styleSelect.addEventListener("change", () => {
-    applyStyleDefaults();
-    scheduleRender(0);
-  });
-  styleSelect.addEventListener("input", () => {
-    applyStyleDefaults();
-    scheduleRender(0);
-  });
+  styleSelect.addEventListener("change", () => { applyStyleDefaults(); scheduleRender(0); });
+  styleSelect.addEventListener("input", () => { applyStyleDefaults(); scheduleRender(0); });
 
   [fontSelect, fontSizeSelect, langSelect, designSelect, paletteSelect, paddingSelect, scaleSelect, darkModeToggle, bgToggle, lineNumbersToggle].forEach((node) => {
     node.addEventListener("change", () => scheduleRender(0));
@@ -952,17 +1251,6 @@ footer a { font-family: var(--mono); }
   });
   [titleInput, focusInput].forEach((node) => {
     node.addEventListener("input", () => scheduleRender(60));
-  });
-  codeInput.addEventListener("input", () => scheduleRender(60));
-  codeInput.addEventListener("keydown", (e) => {
-    if (e.key === "Tab") {
-      e.preventDefault();
-      const start = codeInput.selectionStart;
-      const end = codeInput.selectionEnd;
-      codeInput.value = codeInput.value.slice(0, start) + "  " + codeInput.value.slice(end);
-      codeInput.selectionStart = codeInput.selectionEnd = start + 2;
-      scheduleRender(40);
-    }
   });
 
   const flash = (btn, text) => {
@@ -974,7 +1262,7 @@ footer a { font-family: var(--mono); }
   downloadBtn.addEventListener("click", async () => {
     downloadBtn.disabled = true;
     const prev = downloadBtn.textContent;
-    downloadBtn.textContent = "Rendering " + scaleSelect.value + "x PNG...";
+    downloadBtn.textContent = "Rendering " + scaleSelect.value + "x...";
     try {
       const { res, body: blob } = await requestRender(buildPayload(true), { format: "png", download: true });
       const cd = res.headers.get("content-disposition") || "";
@@ -1026,7 +1314,7 @@ footer a { font-family: var(--mono); }
       styleSelect.value = fig.dataset.pickStyle;
       applyStyleDefaults();
       scheduleRender(0);
-      stage.scrollIntoView({ behavior: "smooth", block: "start" });
+      window.scrollTo({ top: 0, behavior: "smooth" });
     });
   });
 
@@ -1035,7 +1323,7 @@ footer a { font-family: var(--mono); }
       if (styleSelect.value.startsWith("scene:")) styleSelect.value = "theme:tty";
       designSelect.value = fig.dataset.pickDesign;
       scheduleRender(0);
-      stage.scrollIntoView({ behavior: "smooth", block: "start" });
+      window.scrollTo({ top: 0, behavior: "smooth" });
     });
   });
 
@@ -1071,7 +1359,7 @@ footer a { font-family: var(--mono); }
           },
         },
         execute: async (args) => {
-          if (typeof args.code === "string") codeInput.value = args.code;
+          if (typeof args.code === "string") setCode(args.code);
           if (typeof args.scene === "string" && styleSelect.querySelector('option[value="scene:' + args.scene + '"]')) {
             styleSelect.value = "scene:" + args.scene;
             applyStyleDefaults();

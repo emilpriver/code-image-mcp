@@ -202,6 +202,11 @@ const draw = (request: ImageRequest, lines: readonly DrawnLine[]) => {
 		const opacityAttr = dimmed ? ' opacity="0.36"' : "";
 		return `${background}${numbers}<text x="${x}" y="${y}" fill="${monoColor ?? palette.foreground}"${opacityAttr} font-size="${fontSize}" xml:space="preserve"${filterAttr}>${spans}</text>`;
 	});
+	const codeBoxX = originX + INNER_PAD + gutter;
+	const codeBoxY = originY + headerHeight + topPad - highlightTop;
+	const codeBoxW = Math.max(windowWidth - INNER_PAD * 2 - gutter, 120);
+	const codeBoxH = Math.max(lines.length, 1) * lineHeight + 8;
+	const svgAttrs = `font-family="'${fontSpec.family}', monospace" data-code-box="${codeBoxX.toFixed(1)},${codeBoxY.toFixed(1)},${codeBoxW.toFixed(1)},${codeBoxH.toFixed(1)}" data-font-size="${fontSize}" data-line-height="${lineHeight}" data-dark="${request.darkMode ? "1" : "0"}"`;
 	if (scene) {
 		const sorted = [...request.highlightedLines].sort((a, b) => a - b);
 		const focusLabel =
@@ -227,7 +232,7 @@ const draw = (request: ImageRequest, lines: readonly DrawnLine[]) => {
 			background: request.background,
 			focusLabel,
 		});
-		const svg = rawSvg.replace("<svg ", `<svg font-family="'${fontSpec.family}', monospace" `);
+		const svg = rawSvg.replace("<svg ", `<svg ${svgAttrs} `);
 		return { svg, width, height };
 	}
 	const radius =
@@ -292,7 +297,7 @@ const draw = (request: ImageRequest, lines: readonly DrawnLine[]) => {
 		}
 		return `<rect x="${originX}" y="${originY}" width="${windowWidth}" height="${windowHeight}" fill="${windowFill}"/>${windowLights(originX + 22, originY + 22, 6, 20)}<text x="${originX + 84}" y="${originY + 27}" fill="${titleColor}" font-size="13">${escapeXml(label)}</text>`;
 	})();
-	const svg = `<svg font-family="'${fontSpec.family}', monospace" xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs>${gradient}<clipPath id="card"><rect x="${originX}" y="${originY}" width="${windowWidth}" height="${windowHeight}" rx="${radius}"/></clipPath></defs>${backdrop}<g clip-path="url(#card)">${chrome}${textNodes.join("")}</g></svg>`;
+	const svg = `<svg ${svgAttrs} xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs>${gradient}<clipPath id="card"><rect x="${originX}" y="${originY}" width="${windowWidth}" height="${windowHeight}" rx="${radius}"/></clipPath></defs>${backdrop}<g clip-path="url(#card)">${chrome}${textNodes.join("")}</g></svg>`;
 	return { svg, width, height };
 };
 

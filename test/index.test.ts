@@ -50,6 +50,7 @@ it("serves a homepage that explains the endpoint", async () => {
 	expect(html).toContain('id="styleSelect"');
 	expect(html).toContain('id="fontSelect"');
 	expect(html).toContain('id="fontSizeSelect"');
+	expect(html).toContain('id="directCode"');
 	expect(html).toContain('id="downloadBtn"');
 	expect(html).toContain("/api/image");
 	expect(html).toContain("/llms.txt");
@@ -168,6 +169,7 @@ it("renders an svg via POST /api/render?format=svg and serves bundled fonts", as
 	expect(response.headers.get("content-type")).toContain("image/svg+xml");
 	const svg = await response.text();
 	expect(svg).toContain("<svg");
+	expect(svg).toContain("data-code-box=");
 	expect(svg).toContain("Geist Mono");
 	expect(svg).toContain("live");
 
